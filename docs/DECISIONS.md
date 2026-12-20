@@ -22,3 +22,10 @@ One line per decision, newest last.
 - 2026-12-20: iPad test page v0.0.2: all 12 checks reported as passed by the parent (read aloud online and offline, keyboard microphone, alarm A and B at timer end and after returning from the background, keep-awake, saved data, backup by share and by download, restore). No fallbacks needed. Not captured: a screenshot of the results, the iPadOS version.
 - 2026-12-20: Read-aloud voice: the built-in iPad voice works but the parent finds it slow and flat. Requirement: kid-friendly, lively, like talking to a character. How to get there is OPEN and will be decided by ear with samples; nothing is downloaded or generated without approval.
 - 2026-12-20: Alarm playback: both methods work on the iPad. Method B (decoded clip through Web Audio) is the one to build on, since it does not depend on how offline files are served.
+- 2026-12-20: Design preview v0.0.3 built as a separate page (preview.html) with sample names and sample tasks only. PROPOSAL, not final: nothing here is approved until the parent says so.
+- 2026-12-20: Proposed look: layered flat 2D scenes per theme behind white cards; one big Next card plus smaller tiles; a progress strip with the theme's emblem riding along it. All artwork is original SVG drawn for this project (no downloads, no characters).
+- 2026-12-20: Proposed font: SF Rounded, which is built into the iPad (`ui-rounded`), so nothing is downloaded and it works offline. A different font would need a download and approval.
+- 2026-12-20: Proposed timer: a coloured disc that empties clockwise, moved by rotation only. The theme colours for it are darkened where needed to keep 3:1 contrast on white; all text is at least 5:1.
+- 2026-12-20: Little brother's tiles are picture first with one wide check bar (64 px tall); no word is ever split across lines.
+- 2026-12-20: Undo appears in the top corner of the Next card, clear of every button, and cannot be tapped while hidden.
+- 2026-12-20: Preview limits: no spoken task names (voice still open), timers run in 20 seconds, parent area not included, frame rate not measured (the Mac's built-in browser throttles animation). iPad: UNVERIFIED.
