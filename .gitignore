@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+# Private planning notes: contain personal details, never commit
+PLAN.md
+CLAUDE.md
+.claude/

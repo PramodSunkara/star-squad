@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light only;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #1a1a2e;
+  background: #ffffff;
+  -webkit-text-size-adjust: 100%;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+main {
+  min-height: 100%;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+h1 {
+  margin: 0;
+  font-size: 3rem;
+}
+
+p {
+  margin: 0.5rem 0 0;
+  font-size: 1.25rem;
+}
+
+.version {
+  font-size: 0.875rem;
+  color: #4a4a5e;
+}
