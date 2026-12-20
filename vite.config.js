@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
@@ -39,6 +40,12 @@ export default defineConfig({
   },
   build: {
     assetsInlineLimit: 0,
+    rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        test: fileURLToPath(new URL('./test.html', import.meta.url)),
+      },
+    },
   },
   plugins: [
     cspPlugin,

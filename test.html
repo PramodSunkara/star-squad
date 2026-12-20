@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light only" />
+    <title>Star Squad iPad test</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>iPad test</h1>
+        <p id="device"></p>
+        <p><a href="./">Back to the app</a></p>
+      </header>
+
+      <section>
+        <h2>1. Read aloud</h2>
+        <p>Tap Speak. You should hear a voice. Then turn on Airplane Mode and tap Speak again.</p>
+        <button type="button" id="speak">Speak</button>
+        <p class="status" id="speak-status">Not started</p>
+        <div class="verdict" data-test="speak-online" data-label="Read aloud, online"></div>
+        <div class="verdict" data-test="speak-offline" data-label="Read aloud, Airplane Mode"></div>
+      </section>
+
+      <section>
+        <h2>2. Keyboard microphone</h2>
+        <p>Tap the box, tap the microphone on the keyboard, and say "feed the dog".</p>
+        <input type="text" id="note" autocomplete="off" aria-label="Task name" placeholder="Task name" maxlength="80" />
+        <p class="status" id="note-status">Nothing saved yet</p>
+        <div class="verdict" data-test="mic" data-label="Keyboard microphone types the words"></div>
+      </section>
+
+      <section>
+        <h2>3. Alarm</h2>
+        <p>Tap a Start button and wait 15 seconds without touching the iPad. The alarm should ring until you tap Stop. Try both.</p>
+        <div class="row">
+          <button type="button" id="alarm-a">Start A</button>
+          <button type="button" id="alarm-b">Start B</button>
+          <button type="button" id="alarm-stop">Stop</button>
+        </div>
+        <p class="status" id="alarm-status">Not started</p>
+        <div class="verdict" data-test="alarm-a" data-label="Alarm A rings after 15 seconds"></div>
+        <div class="verdict" data-test="alarm-b" data-label="Alarm B rings after 15 seconds"></div>
+        <p>Now start one again, go to the Home Screen straight away, wait 20 seconds, and come back. The alarm should ring when you return.</p>
+        <div class="verdict" data-test="alarm-return-a" data-label="Alarm A rings after coming back"></div>
+        <div class="verdict" data-test="alarm-return-b" data-label="Alarm B rings after coming back"></div>
+      </section>
+
+      <section>
+        <h2>4. Keep the screen awake</h2>
+        <p>Set Auto-Lock to 2 minutes in Settings, Display and Brightness. Tap Keep awake and leave the iPad alone for 3 minutes. The screen should stay on.</p>
+        <div class="row">
+          <button type="button" id="wake-on">Keep awake</button>
+          <button type="button" id="wake-off">Stop</button>
+        </div>
+        <p class="status" id="wake-status">Off</p>
+        <div class="verdict" data-test="wake" data-label="Screen stays on for 3 minutes"></div>
+      </section>
+
+      <section>
+        <h2>5. Saved data</h2>
+        <p>Close the app fully and open it again. The number of opens should go up by one.</p>
+        <p class="status" id="store-status">Checking</p>
+        <button type="button" id="persist">Ask iPad to keep the data</button>
+        <p class="status" id="persist-status">Checking</p>
+        <div class="verdict" data-test="store" data-label="Data is still there after closing the app"></div>
+      </section>
+
+      <section>
+        <h2>6. Back up and restore</h2>
+        <p>Type something in the box in test 2 first. Save a backup to Files, tap Clear the box, then restore from the file. The words should come back.</p>
+        <div class="row">
+          <button type="button" id="backup-share">Save backup (share)</button>
+          <button type="button" id="backup-download">Save backup (download)</button>
+          <button type="button" id="note-clear">Clear the box</button>
+        </div>
+        <label class="file">Restore from file <input type="file" id="restore" accept=".json,application/json" /></label>
+        <p class="status" id="backup-status">Not started</p>
+        <div class="verdict" data-test="backup-share" data-label="Backup saved with share"></div>
+        <div class="verdict" data-test="backup-download" data-label="Backup saved with download"></div>
+        <div class="verdict" data-test="restore" data-label="Restore brings the words back"></div>
+      </section>
+
+      <section>
+        <h2>Results</h2>
+        <ul id="summary"></ul>
+        <button type="button" id="reset">Clear all results</button>
+      </section>
+    </main>
+    <script type="module" src="/src/test/main.js"></script>
+  </body>
+</html>

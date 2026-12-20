@@ -1,0 +1,144 @@
+:root {
+  color-scheme: light only;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 18px;
+  line-height: 1.4;
+  color: #1a1a2e;
+  background: #f3f4f8;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  display: grid;
+  gap: 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+section {
+  background: #ffffff;
+  border: 1px solid #c9cbd6;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+a {
+  color: #1d4ed8;
+}
+
+button,
+.file {
+  font: inherit;
+  font-weight: 600;
+  min-height: 56px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 2px solid #1a1a2e;
+  background: #ffffff;
+  color: #1a1a2e;
+  touch-action: manipulation;
+}
+
+button:active {
+  background: #e4e6ef;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.file {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.file input {
+  font: inherit;
+  font-weight: 400;
+}
+
+input[type='text'] {
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 2px solid #1a1a2e;
+  margin-bottom: 12px;
+}
+
+.status {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.875rem;
+  background: #f3f4f8;
+  border-radius: 8px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #c9cbd6;
+  margin-top: 12px;
+}
+
+.verdict span {
+  flex: 1 1 240px;
+  font-weight: 600;
+}
+
+.verdict button[aria-pressed='true'][data-v='pass'] {
+  background: #14532d;
+  border-color: #14532d;
+  color: #ffffff;
+}
+
+.verdict button[aria-pressed='true'][data-v='fail'] {
+  background: #7f1d1d;
+  border-color: #7f1d1d;
+  color: #ffffff;
+}
+
+#summary {
+  margin: 0 0 12px;
+  padding-left: 1.2em;
+}
+
+#summary li {
+  margin-bottom: 4px;
+}
+
+.verdict + p {
+  margin-top: 16px;
+}

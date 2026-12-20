@@ -38,3 +38,10 @@ p {
   font-size: 0.875rem;
   color: #4a4a5e;
 }
+
+a {
+  display: inline-block;
+  padding: 1rem 1.5rem;
+  font-size: 1.25rem;
+  color: #1d4ed8;
+}

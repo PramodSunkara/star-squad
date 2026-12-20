@@ -14,3 +14,8 @@ One line per decision, newest last.
 - 2026-12-20: Re-check of the build-tool advisories: the build calls glob once, with our own fixed patterns, no cancel signal and no braces in the path, so none of the 4 is reachable in a harmful way. If a clean audit is wanted, one override (glob 15.0.9, which brings minimatch 11.0.19 itself) is enough. Recommendation: skip it and wait for the upstream fix. Awaiting decision.
 - 2026-12-20: Removed two unused audit scripts from package.json (the deploy runs the audit directly) and a status-bar tag that only restated the default.
 - 2026-12-20: What the Home Screen icon looks like with no icon file is UNVERIFIED until seen on the iPad.
+- 2026-12-20: Empty shell v0.0.1 passed on the iPad (reported by the parent: open in Safari, Add to Home Screen, full screen, rotate, offline launch). Icon look and iPadOS version not yet recorded.
+- 2026-12-20: iPad test page built as a separate page (test.html) linked from the shell, so it runs inside the Home Screen app and can be removed later without touching the app. It uses its own database name because other sites on the same github.io address share browser storage.
+- 2026-12-20: Alarm is tested two ways (A: audio element, B: decoded clip through Web Audio) in one iPad session so a fallback is known without a second round. Both play the same real clip; nothing is synthesised.
+- 2026-12-20: Test alarm clip proposed: "Alarm Clock (Directory.Audio).mp3" from Wikimedia Commons, CC0, 6 s, 236 KB. Download awaits approval. Final app sounds are chosen at the design stage.
+- 2026-12-20: Alarm test clip download approved and added unchanged (checksum matches the source). Recorded in docs/ASSETS.md.
