@@ -1,66 +1,70 @@
-// Add a task: tap a ready-made picture, or make your own.
+// Add a task: pick a ready-made picture or type your own, then choose when, how often and the timer.
 // The name box works with the microphone on the iPad keyboard, so a task can be spoken.
 import { ICONS, UI, ROUTINE_ICONS, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { ROUTINES, WEEKDAYS, TASK_NAME_MAX, addTask, removeTask, cleanText, isForDay, repeatText } from './model.js';
+import { ROUTINES, WEEKDAYS, TASK_NAME_MAX, TIMER_CHOICES, addTask, cleanText, isForDay, repeatText, timerText } from './model.js';
 import { PRESETS, PICTURES } from './presets.js';
+
+const SCHOOL_DAYS = [1, 2, 3, 4, 5];
+const blank = () => ({ preset: null, icon: 'other', routine: 'anytime', repeat: 'daily', days: new Set(SCHOOL_DAYS), minutes: 0 });
 
 export function buildAdd(ctx) {
   const { state, today } = ctx;
   const kidId = state.active;
   const who = state.kids[kidId];
-  const addedNow = new Map(); // preset -> task added during this visit, so a wrong tap can be taken back
-
-  const added = (task) => (isForDay(task, today) ? 'Added' : `Added for ${repeatText(task)}`);
+  let form = blank();
 
   /* ---------- ready-made ---------- */
 
+  // A tile fills in the details on the right. Nothing is added until Add is tapped, and a task may be added again.
   const tiles = h('div', { class: 'picks' });
   function paintTiles() {
     tiles.replaceChildren(
       ...PRESETS.map((preset) => {
-        const mine = addedNow.get(preset.preset);
-        const onList = !mine && state.tasks.some((task) => task.kid === kidId && task.preset === preset.preset);
+        const picked = form.preset === preset.preset;
+        const onList = state.tasks.some((task) => task.kid === kidId && task.preset === preset.preset);
         return h(
           'button',
           {
             type: 'button',
             class: 'pick press',
-            disabled: onList,
-            'aria-pressed': String(Boolean(mine) || onList),
+            'aria-pressed': String(picked),
             onclick: () => {
-              if (mine) {
-                removeTask(state, mine.id);
-                addedNow.delete(preset.preset);
-                ctx.note('Taken off');
+              if (picked) {
+                form = blank();
+                name.value = '';
               } else {
-                const task = addTask(state, kidId, preset, today);
-                addedNow.set(preset.preset, task);
-                ctx.note(added(task));
+                form = {
+                  preset: preset.preset,
+                  icon: preset.icon,
+                  routine: preset.routine,
+                  repeat: preset.repeat,
+                  days: new Set(preset.days ?? SCHOOL_DAYS),
+                  minutes: preset.minutes ?? 0,
+                };
+                name.value = preset.name;
               }
-              ctx.save();
               paintTiles();
+              refresh();
             },
           },
           h('span', { class: 'pic', art: ICONS[preset.icon] }),
           h('span', { class: 'name', text: preset.name }),
-          mine || onList ? h('span', { class: 'tick', art: UI.check }) : null,
+          onList ? h('span', { class: 'tick', role: 'img', 'aria-label': 'On the list', art: UI.check }) : null,
         );
       }),
     );
   }
-  paintTiles();
 
-  /* ---------- make your own ---------- */
+  /* ---------- details ---------- */
 
-  const form = { icon: 'other', routine: 'anytime', repeat: 'daily', days: new Set([1, 2, 3, 4, 5]) };
   const name = h('input', {
     type: 'text',
     maxlength: String(TASK_NAME_MAX),
     autocomplete: 'off',
     autocapitalize: 'sentences',
     enterkeyhint: 'done',
-    placeholder: 'Task name',
+    placeholder: 'Or type a task',
     'aria-label': 'Task name',
     oninput: () => refresh(),
     onkeydown: (e) => e.key === 'Enter' && name.blur(),
@@ -70,14 +74,29 @@ export function buildAdd(ctx) {
   const routines = h('div', { class: 'opts when', role: 'group', 'aria-label': 'When' });
   const repeats = h('div', { class: 'opts', role: 'group', 'aria-label': 'How often' });
   const days = h('div', { class: 'opts days', role: 'group', 'aria-label': 'Days' });
+  const less = h('button', { type: 'button', class: 'opt press', 'aria-label': 'Shorter timer', text: '−', onclick: () => stepTimer(-1) });
+  const more = h('button', { type: 'button', class: 'opt press', 'aria-label': 'Longer timer', text: '+', onclick: () => stepTimer(1) });
+  const minutesText = h('span');
+  const minutes = h('span', { class: 'mins', role: 'status', art: UI.clock }, minutesText);
 
   const option = (label, pressed, onclick, art) =>
     h('button', { type: 'button', class: 'opt press', 'aria-pressed': String(pressed), art, onclick }, label);
+
+  function stepTimer(by) {
+    const at = TIMER_CHOICES.indexOf(form.minutes);
+    form.minutes = TIMER_CHOICES[Math.min(TIMER_CHOICES.length - 1, Math.max(0, at + by))];
+    refresh();
+  }
 
   function refresh() {
     pictures.replaceChildren(
       ...PICTURES.map((icon) => {
         const button = option('', form.icon === icon, () => {
+          // A different picture makes it the child's own task, not the ready-made one.
+          if (form.preset && icon !== form.icon) {
+            form.preset = null;
+            paintTiles();
+          }
           form.icon = icon;
           refresh();
         }, ICONS[icon]);
@@ -118,18 +137,27 @@ export function buildAdd(ctx) {
           }),
         ),
     );
+    minutesText.textContent = timerText(form.minutes);
+    less.disabled = form.minutes === TIMER_CHOICES[0];
+    more.disabled = form.minutes === TIMER_CHOICES[TIMER_CHOICES.length - 1];
     save.disabled = !cleanText(name.value, TASK_NAME_MAX) || (form.repeat === 'days' && form.days.size === 0);
   }
 
+  // Adds the task and stays here with an empty form, so several can be added in a row.
   function submit() {
     const text = cleanText(name.value, TASK_NAME_MAX);
     if (!text || (form.repeat === 'days' && !form.days.size)) return;
-    const task = addTask(state, kidId, { name: text, icon: form.icon, routine: form.routine, repeat: form.repeat, days: form.days }, today);
+    const task = addTask(state, kidId, { ...form, name: text }, today);
     ctx.save();
     name.blur();
-    ctx.note(added(task));
-    ctx.go('home');
+    name.value = '';
+    form = blank();
+    paintTiles();
+    refresh();
+    ctx.note(isForDay(task, today) ? 'Added' : `Added for ${repeatText(task)}`);
   }
+
+  paintTiles();
   refresh();
 
   return h(
@@ -145,11 +173,11 @@ export function buildAdd(ctx) {
     h(
       'div',
       { class: 'cols' },
-      h('section', { class: 'box' }, h('h2', { text: 'Tap to add' }), tiles),
+      h('section', { class: 'box' }, h('h2', { text: 'Pick a task' }), tiles),
       h(
         'section',
         { class: 'box own' },
-        h('h2', { text: 'Make your own' }),
+        h('h2', { text: 'Details' }),
         name,
         pictures,
         h('h3', { text: 'When' }),
@@ -157,7 +185,7 @@ export function buildAdd(ctx) {
         h('h3', { text: 'How often' }),
         repeats,
         days,
-        save,
+        h('div', { class: 'last' }, h('div', { class: 'step', role: 'group', 'aria-label': 'Timer' }, less, minutes, more), save),
       ),
     ),
   );

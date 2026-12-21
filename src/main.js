@@ -5,8 +5,10 @@ import { registerSW } from 'virtual:pwa-register';
 import { SCENES } from './ui/art.js';
 import { $, h, transition } from './ui/dom.js';
 import { load, save } from './app/store.js';
-import { dayKey } from './app/model.js';
+import { dayKey, dropStaleTimers } from './app/model.js';
+import * as sound from './app/sound.js';
 import * as home from './app/home.js';
+import * as timer from './app/timer.js';
 import { buildSetup } from './app/setup.js';
 import { buildAdd } from './app/add.js';
 import { buildGate, buildParents } from './app/parents.js';
@@ -22,11 +24,14 @@ const ctx = {
   save: () => save(ctx.state),
   go,
   note,
+  startTimer: (task) => timer.start(task),
+  finished,
 };
 
 const SCREENS = {
   setup: () => buildSetup(ctx),
   home: () => home.buildHome(),
+  timer: () => timer.buildTimer(),
   add: () => buildAdd(ctx),
   gate: () => buildGate(ctx),
   parents: () => buildParents(ctx),
@@ -44,15 +49,34 @@ function render() {
     scene.replaceChildren();
     scene.insertAdjacentHTML('beforeend', SCENES[theme]); // fixed artwork from art.js
   }
-  if (screen === 'home') home.renderTop();
+  if (screen === 'home' || screen === 'timer') home.renderTop();
+  if (screen !== 'timer') timer.leaveScreen();
   $('main').replaceWith(SCREENS[screen]());
   if (screen === 'home') home.placeRider(false);
 }
 
-function go(next) {
+// A boy whose timer is running sees his timer instead of his list.
+const homeFor = () => (ctx.state.timers[ctx.state.active] ? 'timer' : 'home');
+
+// `prepare` runs after the old screen is cleared and before the new one is drawn.
+function go(next, prepare) {
   home.reset();
-  screen = next;
+  prepare?.();
+  screen = next === 'home' ? homeFor() : next;
   return transition(render);
+}
+
+// A task was finished from the timer. On that boy's own screen it is celebrated; anywhere else a note says so.
+async function finished(task, earned, day) {
+  const who = ctx.state.kids[task.kid];
+  if (ctx.state.active === task.kid && (screen === 'timer' || screen === 'home')) {
+    await go('home', () => home.holdBack(task.kid, earned));
+    home.celebrate(task, earned, day);
+    return;
+  }
+  home.sync(task.kid);
+  if (screen === 'home' || screen === 'timer') home.renderTop();
+  note(`${who.name}: ${earned} ${earned === 1 ? 'star' : 'stars'}`);
 }
 
 function note(text) {
@@ -68,7 +92,8 @@ function checkDay() {
   const now = dayKey(new Date(), ctx.state.settings.rolloverHour);
   if (now === ctx.today) return;
   ctx.today = now;
-  if (screen === 'home') go('home');
+  if (dropStaleTimers(ctx.state, now)) ctx.save();
+  if (screen === 'home' || screen === 'timer') go('home');
 }
 
 async function start() {
@@ -89,12 +114,29 @@ async function start() {
     return;
   }
   ctx.today = dayKey(new Date(), ctx.state.settings.rolloverHour);
+  if (dropStaleTimers(ctx.state, ctx.today)) ctx.save();
   home.init(ctx);
-  screen = ctx.state.setupDone ? 'home' : 'setup';
+  timer.init(ctx);
+  screen = ctx.state.setupDone ? homeFor() : 'setup';
   render();
   document.addEventListener('visibilitychange', () => document.hidden || checkDay());
   setInterval(checkDay, 30_000);
 }
+
+// Every tap on a button makes a soft sound. Buttons with their own sound (switch, done) say so with data-sound.
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    sound.unlock();
+    const el = e.target.closest?.('button, a');
+    if (!el || el.disabled) return;
+    const name = el.dataset.sound ?? 'tap';
+    if (name !== 'none') sound.play(name);
+  },
+  true,
+);
+// The iPad counts the end of a touch, not its start, as the tap that allows sound.
+document.addEventListener('click', () => sound.unlock(), true);
 
 // A new version waits until someone taps Update, so it never reloads in the middle of a task.
 const updateSW = registerSW({

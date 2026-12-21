@@ -1,8 +1,9 @@
-// The home screen: who is playing, today's tasks with one big Next card, stars and undo.
+// The home screen: who is playing, today's tasks with one big Next card, what is done, stars, confetti and undo.
 import { gsap } from 'gsap';
 import { ICONS, UI, ROUTINE_ICONS, EMBLEMS } from '../ui/art.js';
 import { $, h, reduce, centre } from '../ui/dom.js';
-import { ROUTINES, tasksFor, isDone, levelOf, complete, undoComplete } from './model.js';
+import * as sound from './sound.js';
+import { ROUTINES, tasksFor, isDone, levelOf, starsFor, complete, undoComplete } from './model.js';
 
 const UNDO_MS = 5000;
 
@@ -25,9 +26,27 @@ const kid = () => ctx.state.kids[ctx.state.active];
 export function reset() {
   hideUndo();
   burstRun += 1;
+  gsap.killTweensOf([...$('fx').children]);
   $('fx').replaceChildren();
   for (const [id, who] of Object.entries(ctx.state.kids)) shown[id] = who.stars;
   riderAt = null;
+}
+
+// The count on screen for one child catches up with his real stars, with no animation.
+export function sync(id) {
+  shown[id] = ctx.state.kids[id].stars;
+}
+
+// Before a celebration: the count on screen waits at the old number until the stars land.
+export function holdBack(id, earned) {
+  shown[id] = ctx.state.kids[id].stars - earned;
+}
+
+// After a task was finished somewhere else (the timer): stars fly, confetti falls, Undo is offered.
+export function celebrate(task, earned, day) {
+  burst(centre($('main').querySelector('.now .swipe') ?? $('main')), earned);
+  confetti();
+  showUndo(task, day);
 }
 
 /* ---------- top bar ---------- */
@@ -45,9 +64,10 @@ export function renderTop() {
       ...Object.entries(state.kids).map(([id, who]) =>
         h(
           'button',
-          { type: 'button', class: 'press', 'aria-pressed': String(state.active === id), onclick: () => switchKid(id) },
+          { type: 'button', class: 'press', dataset: { sound: 'none' }, 'aria-pressed': String(state.active === id), onclick: () => switchKid(id) },
           h('span', { class: 'emblem', art: EMBLEMS[who.theme] }),
           h('span', { class: 'label', text: who.name }),
+          state.timers[id] ? h('span', { class: 'ticking', role: 'img', 'aria-label': 'Timer running', art: UI.clock }) : null,
         ),
       ),
     ),
@@ -64,6 +84,7 @@ export function renderTop() {
 
 function switchKid(id) {
   if (busy || ctx.state.active === id) return;
+  sound.play('switch');
   ctx.state.active = id;
   ctx.save();
   ctx.go('home');
@@ -98,67 +119,76 @@ export function placeRider(animate) {
 }
 
 function buildCard(task, isNext) {
+  const little = ctx.state.active === 'little';
   const wrap = h('div', { class: `swipe ${isNext ? 'next' : 'tile'}`, dataset: { id: task.id } });
   const pic = h('div', { class: `pic${isNext ? ' vt-pic' : ''}`, art: ICONS[task.icon] ?? ICONS.other });
+  const worth = starsFor(ctx.state, task);
+  const chips =
+    task.minutes || worth > 1
+      ? h(
+          'div',
+          { class: 'chips' },
+          task.minutes ? h('span', { class: 'chip', art: UI.clock }, `${task.minutes} min`) : null,
+          worth > 1 ? h('span', { class: 'chip', 'aria-label': `${worth} stars`, art: UI.star }, String(worth)) : null,
+        )
+      : null;
   const check = h('button', {
     type: 'button',
     class: 'check press',
+    dataset: { sound: 'none' },
     'aria-label': `Done: ${task.name}`,
     art: UI.check,
     onclick: () => completeTask(task, wrap),
   });
-  const card = isNext
-    ? h(
+
+  let card;
+  if (isNext) {
+    const start = task.minutes
+      ? h('button', { type: 'button', class: 'start press', art: little ? UI.play : UI.clock, onclick: () => !busy && ctx.startTimer(task) }, 'Start')
+      : null;
+    card = h(
+      'div',
+      { class: 'card' },
+      pic,
+      h(
         'div',
-        { class: 'card' },
-        pic,
-        h(
-          'div',
-          { class: 'info' },
-          h('div', { class: 'words' }, h('span', { class: 'tag', text: 'Next' }), h('p', { class: 'name', text: task.name })),
-          h('div', { class: 'acts' }, check),
-        ),
-      )
-    : h('div', { class: 'card' }, pic, h('div', { class: 'words' }, h('p', { class: 'name', text: task.name })), check);
+        { class: 'info' },
+        h('div', { class: 'words' }, h('span', { class: 'tag', text: 'Next' }), h('p', { class: 'name', text: task.name }), chips),
+        h('div', { class: 'acts' }, start, check),
+      ),
+    );
+  } else {
+    card = h('div', { class: 'card' }, pic, h('div', { class: 'words' }, h('p', { class: 'name', text: task.name }), chips), check);
+  }
 
   wrap.append(h('div', { class: 'under', art: UI.check }), card);
   makeSwipeable(wrap, card, task);
   return wrap;
 }
 
+// A finished task: its picture, its name and the stars it earned.
+function buildDone(task, stars) {
+  return h(
+    'div',
+    { class: 'swipe tile done', dataset: { id: task.id } },
+    h(
+      'div',
+      { class: 'card' },
+      h('div', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other }),
+      h('div', { class: 'words' }, h('p', { class: 'name', text: task.name })),
+      h('span', { class: 'got', 'aria-label': `${stars} stars`, art: UI.star }, String(stars)),
+    ),
+  );
+}
+
 export function buildHome() {
   const { state, today } = ctx;
   const all = tasksFor(state, state.active, today);
-  const pending = all.filter((task) => !isDone(state, task, today));
-  const next = pending[0];
-  const rest = pending.slice(1);
-  const main = h('main', { id: 'main', class: `home${rest.length ? '' : ' solo'}` });
 
-  if (next) {
-    const routine = ROUTINES.find((r) => r.id === next.routine);
-    main.append(
-      h(
-        'section',
-        { class: 'now' },
-        h(
-          'div',
-          { class: 'routine' },
-          h('h2', { art: ROUTINE_ICONS[routine.id] }, routine.label),
-          buildStrip(all.filter((task) => task.routine === routine.id)),
-        ),
-        buildCard(next, true),
-      ),
-    );
-  } else if (all.length) {
-    main.append(
-      h(
-        'section',
-        { class: 'now solo' },
-        h('div', { class: 'swipe next alldone' }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }))),
-      ),
-    );
-  } else {
-    main.append(
+  if (!all.length) {
+    return h(
+      'main',
+      { id: 'main', class: 'home solo' },
       h(
         'section',
         { class: 'now solo' },
@@ -176,23 +206,55 @@ export function buildHome() {
     );
   }
 
-  if (rest.length) {
-    const later = h('section', { class: 'later' });
-    for (const routine of ROUTINES) {
-      const tasks = rest.filter((task) => task.routine === routine.id);
-      if (!tasks.length) continue;
-      later.append(
-        h(
-          'div',
-          { class: 'group' },
-          h('h3', { art: ROUTINE_ICONS[routine.id] }, routine.label),
-          h('div', { class: 'tiles' }, ...tasks.map((task) => buildCard(task, false))),
-        ),
-      );
-    }
-    main.append(later);
+  const log = state.done[today] ?? {};
+  const pending = all.filter((task) => !isDone(state, task, today));
+  const finished = all.filter((task) => isDone(state, task, today)).sort((a, b) => (log[b.id]?.at ?? 0) - (log[a.id]?.at ?? 0));
+  const next = pending[0];
+  const rest = pending.slice(1);
+  // The Next card keeps its place and size all day; with everything done, the last routine's full strip stays.
+  const routine = ROUTINES.find((r) => r.id === (next ?? all[all.length - 1]).routine);
+
+  const later = h('section', { class: 'later' });
+  for (const group of ROUTINES) {
+    const tasks = rest.filter((task) => task.routine === group.id);
+    if (!tasks.length) continue;
+    later.append(
+      h('div', { class: 'group' }, h('h3', { art: ROUTINE_ICONS[group.id] }, group.label), h('div', { class: 'tiles' }, ...tasks.map((task) => buildCard(task, false)))),
+    );
   }
-  return main;
+  later.append(
+    h(
+      'div',
+      { class: 'group' },
+      h('h3', { art: UI.star }, 'Done'),
+      h(
+        'div',
+        { class: 'tiles' },
+        ...(finished.length
+          ? finished.map((task) => buildDone(task, log[task.id]?.stars ?? 0))
+          : [h('div', { class: 'empty', role: 'img', 'aria-label': 'Nothing done yet', art: UI.starOff })]),
+      ),
+    ),
+  );
+
+  return h(
+    'main',
+    { id: 'main', class: 'home' },
+    h(
+      'section',
+      { class: 'now' },
+      h(
+        'div',
+        { class: 'routine' },
+        h('h2', { art: ROUTINE_ICONS[routine.id] }, routine.label),
+        buildStrip(all.filter((task) => task.routine === routine.id)),
+      ),
+      next
+        ? buildCard(next, true)
+        : h('div', { class: 'swipe next alldone' }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }))),
+    ),
+    later,
+  );
 }
 
 function renderMain() {
@@ -325,9 +387,11 @@ async function completeTask(task, wrap, { speed = 0 } = {}) {
   // Stars are given straight away and saved straight away.
   const earned = complete(state, task, today, Date.now());
   ctx.save();
+  sound.play('done');
   renderMain();
   settle(before);
   burst(from, earned);
+  confetti();
   showUndo(task, today);
   busy = false;
 }
@@ -400,6 +464,32 @@ function burst(from, earned) {
     } else {
       tl.to(bit, { opacity: 0, scale: 0.5, duration: 0.3, delay: 0.1 + Math.random() * 0.15 });
     }
+  }
+}
+
+// Confetti falls across the whole screen. Small shapes in the theme's colours; only position and turn change.
+function confetti() {
+  if (reduce.matches) return;
+  const fx = $('fx');
+  const box = $('app').getBoundingClientRect();
+  const total = ctx.state.active === 'little' ? 70 : 54;
+  for (let i = 0; i < total; i += 1) {
+    const bit = h('span', { class: `confetti c${i % 5}${i % 3 === 0 ? ' round' : ''}` });
+    fx.append(bit);
+    const x = Math.random() * box.width;
+    gsap.fromTo(
+      bit,
+      { x, y: -40, rotation: Math.random() * 360, scale: 0.7 + Math.random() * 0.7 },
+      {
+        x: x + (Math.random() - 0.5) * 240,
+        y: box.height + 40,
+        rotation: (Math.random() - 0.5) * 1080,
+        duration: 1.7 + Math.random() * 1.3,
+        delay: Math.random() * 0.45,
+        ease: 'power1.in',
+        onComplete: () => bit.remove(),
+      },
+    );
   }
 }
 

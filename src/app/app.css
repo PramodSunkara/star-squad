@@ -15,8 +15,8 @@
   min-height: 0;
 }
 
-/* Only the home screen has the top bar. */
-body:not([data-screen='home']) #top {
+/* The home screen and the timer have the top bar. */
+body:not([data-screen='home'], [data-screen='timer']) #top {
   display: none;
 }
 
@@ -477,8 +477,59 @@ input::placeholder {
   box-shadow: inset 0 0 0 4px var(--primary);
 }
 
+/* The seven days sit in one row. */
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
 .days .opt {
-  padding: 0 10px;
+  min-width: 0;
+  padding: 0;
+}
+
+/* Timer length and the Add button share the last row. */
+.last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step .opt {
+  padding: 0;
+  font-size: 30px;
+}
+
+.mins svg {
+  width: 24px;
+  height: 24px;
+}
+
+.last {
+  margin-top: 6px;
+}
+
+.step .opt:disabled {
+  opacity: 0.4;
+}
+
+.mins {
+  min-width: 128px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The four routines sit in one row: picture above the word. */
@@ -496,10 +547,6 @@ input::placeholder {
   font-size: 16px;
 }
 
-.own .go {
-  justify-self: start;
-  margin-top: 4px;
-}
 
 /* Parents. */
 .parents {
@@ -569,6 +616,28 @@ input::placeholder {
   font-size: 16px;
   font-weight: 700;
   color: var(--ink-soft);
+}
+
+.worth {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 76px;
+  height: 60px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.worth svg {
+  width: 28px;
+  height: 28px;
 }
 
 .bin {
@@ -663,4 +732,146 @@ input::placeholder {
 .name {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* ---------- home: chips, the Done list, a running timer ---------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A boy whose timer is running carries a small clock on his name. */
+.ticking {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: -8px;
+  border-radius: 50%;
+  background: var(--star);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+
+.ticking svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Finished tasks sit flatter than the ones still to do, with the stars they earned. */
+.tile.done .card {
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  box-shadow: none;
+  touch-action: auto;
+}
+
+.got {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 60px;
+  padding-right: 6px;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.got svg {
+  width: 32px;
+  height: 32px;
+}
+
+/* Nothing done yet: the place where finished tasks will land. */
+.empty {
+  min-height: 84px;
+  border-radius: 24px;
+  border: 3px dashed var(--ink-soft);
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+
+.empty svg {
+  width: 40px;
+  height: 40px;
+  opacity: 0.6;
+}
+
+/* ---------- confetti ---------- */
+
+.fx .confetti {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 22px;
+  border-radius: 4px;
+  will-change: transform;
+}
+
+.fx .confetti.round {
+  height: 14px;
+  border-radius: 50%;
+}
+
+.fx .c0 {
+  background: var(--primary);
+}
+
+.fx .c1 {
+  background: var(--star);
+}
+
+.fx .c2 {
+  background: var(--disc);
+}
+
+.fx .c3 {
+  background: #2ec4b6;
+}
+
+.fx .c4 {
+  background: #ff7a59;
+}
+
+/* ---------- "Did you finish?" over any screen ---------- */
+
+.sheet-back:not(.open) {
+  pointer-events: none;
+}
+
+.sheet-back {
+  z-index: 30;
+}
+
+.sheet {
+  z-index: 31;
+}
+
+.whose {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.whose .pic {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin-left: 14px;
+  border-radius: 16px;
+}
+
+.whose .pic svg {
+  width: 46px;
+  height: 46px;
 }

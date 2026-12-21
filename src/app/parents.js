@@ -2,7 +2,7 @@
 // Editing, today's check, the weekly view, settings and backup come in a later stage.
 import { ICONS, UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { ROUTINES, removeTask, repeatText } from './model.js';
+import { ROUTINES, STARS_MAX, removeTask, repeatText, starsFor, setStars } from './model.js';
 import { checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
 
@@ -49,8 +49,9 @@ export function buildParents(ctx) {
             ? h(
                 'ul',
                 { class: 'rows' },
-                ...tasks.map((task) =>
-                  h(
+                ...tasks.map((task) => {
+                  const worth = starsFor(state, task);
+                  return h(
                     'li',
                     {},
                     h('span', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other }),
@@ -58,7 +59,26 @@ export function buildParents(ctx) {
                       'span',
                       { class: 'words' },
                       h('span', { class: 'name', text: task.name }),
-                      h('span', { class: 'sub', text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}` }),
+                      h('span', {
+                        class: 'sub',
+                        text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}${task.minutes ? ` · ${task.minutes} min` : ''}`,
+                      }),
+                    ),
+                    // How many stars this task earns. Each tap adds one; after the most it starts again at 1.
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        class: 'worth press',
+                        'aria-label': `${task.name} earns ${worth} ${worth === 1 ? 'star' : 'stars'}. Tap to change.`,
+                        art: UI.star,
+                        onclick: () => {
+                          setStars(state, task, worth >= STARS_MAX ? 1 : worth + 1);
+                          ctx.save();
+                          paint();
+                        },
+                      },
+                      String(worth),
                     ),
                     armed === task.id
                       ? h('button', {
@@ -82,8 +102,8 @@ export function buildParents(ctx) {
                             paint();
                           },
                         }),
-                  ),
-                ),
+                  );
+                }),
               )
             : h('p', { class: 'none', text: 'No tasks yet' }),
         );
@@ -107,7 +127,7 @@ export function buildParents(ctx) {
     h(
       'footer',
       { class: 'foot' },
-      h('p', { text: 'The PIN keeps children out. It is not strong security.' }),
+      h('p', { text: 'Tap a star to change how many stars a task earns. The PIN keeps children out. It is not strong security.' }),
       h('a', { href: `${base}preview.html`, text: 'Design preview' }),
       h('a', { href: `${base}test.html`, text: 'iPad test page' }),
     ),

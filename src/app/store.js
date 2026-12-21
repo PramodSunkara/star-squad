@@ -6,7 +6,13 @@ const db = createStore('star-squad', 'kv');
 const KEY = 'state';
 
 // One step per schema change: MIGRATIONS[1] turns version 1 data into version 2, and so on.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // Version 2 added one timer per child and a parent's own star count per task.
+  1: (state) => {
+    state.timers = Object.fromEntries(Object.keys(state.kids).map((id) => [id, null]));
+    for (const task of state.tasks) task.stars = null;
+  },
+};
 
 function migrate(state) {
   if (!Number.isInteger(state?.schema) || state.schema < 1) throw new Error('Saved data is not readable.');

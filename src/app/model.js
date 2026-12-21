@@ -1,7 +1,7 @@
 // The rules of the app as plain functions: no screen, no storage.
 // Names typed on the iPad live only in the saved data on that iPad, never in this code.
 
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 
 export const ROUTINES = [
   { id: 'morning', label: 'Morning' },
@@ -13,6 +13,10 @@ export const ROUTINES = [
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const NAME_MAX = 12;
 export const TASK_NAME_MAX = 30;
+export const TIMER_CHOICES = [0, 2, 5, 10, 15, 20, 30, 45, 60]; // minutes; 0 is no timer
+export const EXTEND_CHOICES = [10, 15, 30]; // minutes offered when the time is up
+export const STARS_MAX = 5; // the most stars a parent can give one task
+export const WARN_MS = 60_000; // the warning chime plays this long before the end
 
 export function freshState() {
   return {
@@ -33,6 +37,7 @@ export function freshState() {
     },
     tasks: [],
     done: {}, // day -> task id -> { at, stars }
+    timers: { big: null, little: null }, // one running timer per child, see startTimer
     nextId: 1,
   };
 }
@@ -67,6 +72,7 @@ export function addTask(state, kidId, fields, day) {
     repeat: fields.repeat, // 'once' | 'daily' | 'days'
     days: fields.repeat === 'days' ? [...fields.days].sort() : [],
     minutes: fields.minutes ?? 0,
+    stars: null, // set by a parent; null means the usual number from settings
     must: fields.must ?? true,
     preset: fields.preset ?? null,
     created: day,
@@ -79,6 +85,9 @@ export function addTask(state, kidId, fields, day) {
 
 export function removeTask(state, taskId) {
   state.tasks = state.tasks.filter((task) => task.id !== taskId);
+  for (const [kidId, timer] of Object.entries(state.timers)) {
+    if (timer?.taskId === taskId) state.timers[kidId] = null;
+  }
 }
 
 // Is this task on the list for that day?
@@ -101,12 +110,23 @@ export function tasksFor(state, kidId, day) {
     .sort((a, b) => rank(a) - rank(b) || Number(a.id.slice(1)) - Number(b.id.slice(1)));
 }
 
-export function complete(state, task, day, at) {
+// How many stars this task earns: the parent's choice for it, or the usual number.
+export function starsFor(state, task) {
+  return task.stars ?? state.settings.starsPerTask;
+}
+
+export function setStars(state, task, stars) {
+  task.stars = Math.min(STARS_MAX, Math.max(1, Math.round(stars)));
+}
+
+// `onTime` adds the bonus star for finishing before the timer ran out.
+export function complete(state, task, day, at, onTime = false) {
   if (isDone(state, task, day)) return 0;
-  const stars = state.settings.starsPerTask;
+  const stars = starsFor(state, task) + (onTime ? state.settings.onTimeBonus : 0);
   (state.done[day] ??= {})[task.id] = { at, stars };
   if (task.repeat === 'once') task.doneDay = day;
   state.kids[task.kid].stars += stars;
+  if (state.timers[task.kid]?.taskId === task.id) state.timers[task.kid] = null;
   return stars;
 }
 
@@ -123,6 +143,70 @@ export function repeatText(task) {
   if (task.repeat === 'daily') return 'Every day';
   if (task.days.join() === '1,2,3,4,5') return 'Mon to Fri';
   return task.days.map((d) => WEEKDAYS[d]).join(', ');
+}
+
+/* ---------- timer ---------- */
+
+// The end time is stored, not a running count, so a timer survives the app being closed.
+export function startTimer(state, task, day, now) {
+  const total = task.minutes * 60_000;
+  state.timers[task.kid] = { taskId: task.id, day, total, endsAt: now + total, warned: false, ended: false, late: false };
+}
+
+export function stopTimer(state, kidId) {
+  state.timers[kidId] = null;
+}
+
+// More time after the alarm. The on-time bonus is gone once time has been added.
+export function extendTimer(state, kidId, minutes, now) {
+  const timer = state.timers[kidId];
+  if (!timer) return;
+  timer.total = minutes * 60_000;
+  timer.endsAt = now + timer.total;
+  timer.warned = false;
+  timer.ended = false;
+  timer.late = true;
+}
+
+// Called often. Says once when the warning is due ('warn') and once when the time is up ('end').
+export function timerDue(timer, now) {
+  if (!timer.ended && now >= timer.endsAt) {
+    timer.ended = true;
+    timer.warned = true;
+    return 'end';
+  }
+  if (!timer.warned && !timer.ended && timer.total > WARN_MS && timer.endsAt - now <= WARN_MS) {
+    timer.warned = true;
+    return 'warn';
+  }
+  return null;
+}
+
+// Share of the time used so far, from 0 to 1.
+export function timerPart(timer, now) {
+  return Math.min(1, Math.max(0, 1 - (timer.endsAt - now) / timer.total));
+}
+
+export function isOnTime(timer, now) {
+  return Boolean(timer) && !timer.late && !timer.ended && now < timer.endsAt;
+}
+
+// Drops timers that no longer make sense: from an earlier day, or for a task that is gone or finished.
+export function dropStaleTimers(state, day) {
+  let dropped = false;
+  for (const [kidId, timer] of Object.entries(state.timers)) {
+    if (!timer) continue;
+    const task = state.tasks.find((item) => item.id === timer.taskId);
+    if (timer.day !== day || !task || !isForDay(task, day) || isDone(state, task, day)) {
+      state.timers[kidId] = null;
+      dropped = true;
+    }
+  }
+  return dropped;
+}
+
+export function timerText(minutes) {
+  return minutes ? `${minutes} min` : 'No timer';
 }
 
 /* ---------- stars ---------- */

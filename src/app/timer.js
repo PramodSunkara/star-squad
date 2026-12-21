@@ -1,0 +1,248 @@
+// The timer: one per child. A coloured disc shrinks, a chime warns one minute before the end,
+// then the alarm rings and the app asks "Did you finish?". The screen stays awake while a timer runs.
+import { gsap } from 'gsap';
+import { ICONS, UI, EMBLEMS } from '../ui/art.js';
+import { $, h } from '../ui/dom.js';
+import * as sound from './sound.js';
+import { EXTEND_CHOICES, startTimer, stopTimer, extendTimer, timerDue, timerPart, isOnTime, complete } from './model.js';
+
+const RING_MS = 60_000; // the alarm goes quiet after a minute; the question stays
+
+let ctx;
+let dial = null; // the disc on screen, when the timer screen is showing
+let sheet = null; // the open "Did you finish?" question: { kidId, el, back, quietAt }
+let alarm = null;
+let lock = null;
+let locking = false;
+let finishing = false;
+let lastWake = 0;
+
+export function init(context) {
+  ctx = context;
+  gsap.ticker.add(tick);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    sound.wake();
+    tick();
+  });
+}
+
+const timers = () => Object.entries(ctx.state.timers).filter(([, timer]) => timer);
+const taskOf = (timer) => ctx.state.tasks.find((task) => task.id === timer.taskId);
+
+/* ---------- start, stop ---------- */
+
+export function start(task) {
+  sound.unlock(); // inside the tap, so the chime and alarm may play later
+  startTimer(ctx.state, task, ctx.today, Date.now());
+  ctx.save();
+  ctx.go('home');
+}
+
+function cancel() {
+  stopTimer(ctx.state, ctx.state.active);
+  ctx.save();
+  ctx.go('home');
+}
+
+/* ---------- the timer screen ---------- */
+
+export function buildTimer() {
+  const { state } = ctx;
+  const timer = state.timers[state.active];
+  const task = taskOf(timer);
+  const right = h('i');
+  const left = h('i');
+  const label = state.active === 'little' ? null : h('p', { class: 'left' });
+  dial = {
+    right: gsap.quickSetter(right, 'rotation', 'deg'),
+    left: gsap.quickSetter(left, 'rotation', 'deg'),
+    rightEl: right,
+    leftEl: left,
+    stage: null,
+    label,
+    shown: null,
+  };
+  return h(
+    'main',
+    { id: 'main', class: 'timer' },
+    h(
+      'div',
+      { class: 'dial-wrap' },
+      h(
+        'div',
+        { class: 'dial' },
+        h('div', { class: 'sector' }, h('div', { class: 'half right' }, right), h('div', { class: 'half left' }, left)),
+        h('div', { class: 'hub vt-pic', art: ICONS[task.icon] ?? ICONS.other }),
+      ),
+    ),
+    h(
+      'div',
+      { class: 't-side' },
+      h('button', { type: 'button', class: 'back press', 'aria-label': 'Stop the timer', art: UI.back, onclick: cancel }),
+      h('p', { class: 'name', text: task.name }),
+      label,
+      h(
+        'button',
+        { type: 'button', class: 'done-btn press', dataset: { sound: 'none' }, art: UI.check, onclick: () => finish(state.active, true) },
+        'Done',
+      ),
+    ),
+  );
+}
+
+export function leaveScreen() {
+  dial = null;
+}
+
+function draw(now) {
+  const timer = ctx.state.timers[ctx.state.active];
+  if (!dial || !timer || !dial.rightEl.isConnected) return;
+  const part = timerPart(timer, now);
+  dial.right(-180 + 360 * Math.min(part, 0.5));
+  dial.left(-180 + 360 * Math.max(part - 0.5, 0));
+  const stage = part <= 0 ? 0 : part <= 0.5 ? 1 : 2;
+  if (stage !== dial.stage) {
+    dial.stage = stage;
+    dial.rightEl.style.opacity = stage >= 1 ? '1' : '0';
+    dial.leftEl.style.opacity = stage >= 2 ? '1' : '0';
+  }
+  if (dial.label) {
+    const text = part >= 1 ? 'Time is up' : `${Math.max(1, Math.ceil((timer.endsAt - now) / 60_000))} min left`;
+    if (text !== dial.shown) {
+      dial.shown = text;
+      dial.label.textContent = text;
+    }
+  }
+}
+
+/* ---------- every frame ---------- */
+
+function tick() {
+  const state = ctx?.state;
+  if (!state?.setupDone) return;
+  const now = Date.now();
+  let changed = false;
+  for (const [, timer] of timers()) {
+    const due = timerDue(timer, now);
+    if (due === 'warn') sound.play('warn');
+    if (due) changed = true;
+  }
+  if (changed) ctx.save();
+
+  if (sheet && !state.timers[sheet.kidId]?.ended) closeSheet();
+  if (!sheet) {
+    const ended = timers().find(([, timer]) => timer.ended);
+    if (ended) openSheet(ended[0]);
+  }
+  if (sheet && alarm && now > sheet.quietAt) quiet();
+
+  draw(now);
+  if (now - lastWake > 1000) {
+    lastWake = now;
+    keepAwake();
+  }
+}
+
+/* ---------- "Did you finish?" ---------- */
+
+function openSheet(kidId) {
+  const { state } = ctx;
+  const task = taskOf(state.timers[kidId]);
+  if (!task) {
+    stopTimer(state, kidId);
+    ctx.save();
+    return;
+  }
+  const who = state.kids[kidId];
+  const back = h('div', { class: 'sheet-back' });
+  const el = h(
+    'div',
+    { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Did you finish? ${who.name}, ${task.name}` },
+    h(
+      'p',
+      { class: 'whose' },
+      h('span', { class: 'emblem', art: EMBLEMS[who.theme] }),
+      h('span', { class: 'label', text: who.name }),
+      h('span', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other }),
+      h('span', { class: 'label', text: task.name }),
+    ),
+    h('h2', { text: 'Did you finish?' }),
+    h(
+      'div',
+      { class: 'row' },
+      h('button', { type: 'button', class: 'done-btn press', dataset: { sound: 'none' }, art: UI.check, onclick: () => finish(kidId, false) }, 'Yes'),
+      ...EXTEND_CHOICES.map((minutes) =>
+        h('button', { type: 'button', class: 'more press', text: `+${minutes} min`, onclick: () => extend(kidId, minutes) }),
+      ),
+    ),
+  );
+  $('app').append(back, el);
+  el.getBoundingClientRect(); // so it slides up from below instead of just appearing
+  back.classList.add('open');
+  el.classList.add('open');
+  sheet = { kidId, el, back, quietAt: Date.now() + RING_MS };
+  alarm = sound.play('alarm', { loop: true });
+}
+
+function quiet() {
+  sound.stop(alarm);
+  alarm = null;
+}
+
+function closeSheet() {
+  if (!sheet) return;
+  quiet();
+  const { el, back } = sheet;
+  sheet = null;
+  el.classList.remove('open');
+  back.classList.remove('open');
+  setTimeout(() => {
+    el.remove();
+    back.remove();
+  }, 450);
+}
+
+function extend(kidId, minutes) {
+  extendTimer(ctx.state, kidId, minutes, Date.now());
+  ctx.save();
+  closeSheet();
+}
+
+// `early` is the Done button on the timer screen; the answer "Yes" after the alarm is not early.
+async function finish(kidId, early) {
+  const { state } = ctx;
+  const timer = state.timers[kidId];
+  const task = timer && taskOf(timer);
+  if (finishing || !task) return;
+  finishing = true;
+  const now = Date.now();
+  const earned = complete(state, task, timer.day, now, early && isOnTime(timer, now)); // also clears the timer
+  ctx.save();
+  closeSheet();
+  sound.play('done');
+  await ctx.finished(task, earned, timer.day);
+  finishing = false;
+}
+
+/* ---------- keep the screen awake ---------- */
+
+async function keepAwake() {
+  const want = !document.hidden && timers().some(([, timer]) => !timer.ended || alarm);
+  if (want && !lock && !locking && navigator.wakeLock) {
+    locking = true;
+    try {
+      const fresh = await navigator.wakeLock.request('screen');
+      fresh.addEventListener('release', () => {
+        if (lock === fresh) lock = null;
+      });
+      lock = fresh;
+    } catch {
+      /* the iPad said no; the timer still runs */
+    }
+    locking = false;
+  } else if (!want && lock) {
+    lock.release().catch(() => {});
+    lock = null;
+  }
+}

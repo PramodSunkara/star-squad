@@ -66,7 +66,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,mp3,m4a}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2,mp3,m4a,ogg,wav}'],
         cleanupOutdatedCaches: true,
       },
     }),
