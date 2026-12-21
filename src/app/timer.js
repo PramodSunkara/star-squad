@@ -4,7 +4,7 @@ import { gsap } from 'gsap';
 import { ICONS, UI, EMBLEMS } from '../ui/art.js';
 import { $, h } from '../ui/dom.js';
 import * as sound from './sound.js';
-import { EXTEND_CHOICES, startTimer, stopTimer, extendTimer, timerDue, timerPart, isOnTime, complete } from './model.js';
+import { EXTEND_CHOICES, EXTEND_STEPS, startTimer, stopTimer, extendTimer, timerDue, timerPart, isOnTime, complete } from './model.js';
 
 const RING_MS = 60_000; // the alarm goes quiet after a minute; the question stays
 
@@ -155,6 +155,18 @@ function openSheet(kidId) {
     return;
   }
   const who = state.kids[kidId];
+  // Any other number of minutes: minus and plus step through the list, then "Add time".
+  let at = 1;
+  const amount = h('span', { class: 'mins', role: 'status' });
+  const less = h('button', { type: 'button', class: 'opt press', 'aria-label': 'Fewer minutes', text: '−', onclick: () => step(-1) });
+  const more = h('button', { type: 'button', class: 'opt press', 'aria-label': 'More minutes', text: '+', onclick: () => step(1) });
+  function step(by) {
+    at = Math.min(EXTEND_STEPS.length - 1, Math.max(0, at + by));
+    amount.textContent = `${EXTEND_STEPS[at]} min`;
+    less.disabled = at === 0;
+    more.disabled = at === EXTEND_STEPS.length - 1;
+  }
+  step(0);
   const back = h('div', { class: 'sheet-back' });
   const el = h(
     'div',
@@ -175,6 +187,12 @@ function openSheet(kidId) {
       ...EXTEND_CHOICES.map((minutes) =>
         h('button', { type: 'button', class: 'more press', text: `+${minutes} min`, onclick: () => extend(kidId, minutes) }),
       ),
+    ),
+    h(
+      'div',
+      { class: 'row other' },
+      h('div', { class: 'step', role: 'group', 'aria-label': 'Other number of minutes' }, less, amount, more),
+      h('button', { type: 'button', class: 'more press', text: 'Add time', onclick: () => extend(kidId, EXTEND_STEPS[at]) }),
     ),
   );
   $('app').append(back, el);

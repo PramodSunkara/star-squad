@@ -2,17 +2,30 @@
 // The name box works with the microphone on the iPad keyboard, so a task can be spoken.
 import { ICONS, UI, ROUTINE_ICONS, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { ROUTINES, WEEKDAYS, TASK_NAME_MAX, TIMER_CHOICES, addTask, cleanText, isForDay, repeatText, timerText } from './model.js';
+import { ROUTINES, WEEKDAYS, TASK_NAME_MAX, TIMER_CHOICES, addTask, cleanText, isForDay, repeatText, timerText, dayPlus, lastPlanDay, planDay } from './model.js';
 import { PRESETS, PICTURES } from './presets.js';
 
 const SCHOOL_DAYS = [1, 2, 3, 4, 5];
-const blank = () => ({ preset: null, icon: 'other', routine: 'anytime', repeat: 'daily', days: new Set(SCHOOL_DAYS), minutes: 0 });
+const blank = () => ({ preset: null, icon: 'other', routine: 'anytime', repeat: 'daily', days: new Set(SCHOOL_DAYS), minutes: 0, from: null });
+const fromPreset = (preset) => ({
+  preset: preset.preset,
+  icon: preset.icon,
+  routine: preset.routine,
+  repeat: preset.repeat,
+  days: new Set(preset.days ?? SCHOOL_DAYS),
+  minutes: preset.minutes ?? 0,
+  from: null,
+});
 
 export function buildAdd(ctx) {
   const { state, today } = ctx;
   const kidId = state.active;
   const who = state.kids[kidId];
-  let form = blank();
+  // A ready-made task tapped on the home screen arrives already picked.
+  const first = PRESETS.find((preset) => preset.preset === ctx.pick);
+  ctx.pick = null;
+  let form = first ? fromPreset(first) : blank();
+  const tomorrow = dayPlus(today, 1);
 
   /* ---------- ready-made ---------- */
 
@@ -34,14 +47,7 @@ export function buildAdd(ctx) {
                 form = blank();
                 name.value = '';
               } else {
-                form = {
-                  preset: preset.preset,
-                  icon: preset.icon,
-                  routine: preset.routine,
-                  repeat: preset.repeat,
-                  days: new Set(preset.days ?? SCHOOL_DAYS),
-                  minutes: preset.minutes ?? 0,
-                };
+                form = fromPreset(preset);
                 name.value = preset.name;
               }
               paintTiles();
@@ -74,6 +80,19 @@ export function buildAdd(ctx) {
   const routines = h('div', { class: 'opts when', role: 'group', 'aria-label': 'When' });
   const repeats = h('div', { class: 'opts', role: 'group', 'aria-label': 'How often' });
   const days = h('div', { class: 'opts days', role: 'group', 'aria-label': 'Days' });
+  // A one-day task can be planned ahead: today, tomorrow, or a day from the iPad's own calendar.
+  const dayChips = h('div', { class: 'opts', role: 'group', 'aria-label': 'Which day' });
+  const dayInput = h('input', {
+    type: 'date',
+    min: today,
+    max: lastPlanDay(today),
+    'aria-label': 'Pick a day',
+    onchange: () => {
+      form.from = planDay(dayInput.value, today) ?? today;
+      refresh();
+    },
+  });
+  const dayRow = h('div', { class: 'whichday' }, dayChips, dayInput);
   const less = h('button', { type: 'button', class: 'opt press', 'aria-label': 'Shorter timer', text: '−', onclick: () => stepTimer(-1) });
   const more = h('button', { type: 'button', class: 'opt press', 'aria-label': 'Longer timer', text: '+', onclick: () => stepTimer(1) });
   const minutesText = h('span');
@@ -137,6 +156,19 @@ export function buildAdd(ctx) {
           }),
         ),
     );
+    dayRow.hidden = form.repeat !== 'once';
+    const chosen = form.from ?? today;
+    dayChips.replaceChildren(
+      option('Today', chosen === today, () => {
+        form.from = today;
+        refresh();
+      }),
+      option('Tomorrow', chosen === tomorrow, () => {
+        form.from = tomorrow;
+        refresh();
+      }),
+    );
+    if (dayInput.value !== chosen) dayInput.value = chosen;
     minutesText.textContent = timerText(form.minutes);
     less.disabled = form.minutes === TIMER_CHOICES[0];
     more.disabled = form.minutes === TIMER_CHOICES[TIMER_CHOICES.length - 1];
@@ -157,6 +189,7 @@ export function buildAdd(ctx) {
     ctx.note(isForDay(task, today) ? 'Added' : `Added for ${repeatText(task)}`);
   }
 
+  if (first) name.value = first.name;
   paintTiles();
   refresh();
 
@@ -185,6 +218,7 @@ export function buildAdd(ctx) {
         h('h3', { text: 'How often' }),
         repeats,
         days,
+        dayRow,
         h('div', { class: 'last' }, h('div', { class: 'step', role: 'group', 'aria-label': 'Timer' }, less, minutes, more), save),
       ),
     ),

@@ -1,9 +1,13 @@
-// The home screen: who is playing, today's tasks with one big Next card, what is done, stars, confetti and undo.
+// The home screen: who is playing, today's tasks with one big Next card, things to add, what is done,
+// stars, confetti and undo.
 import { gsap } from 'gsap';
 import { ICONS, UI, ROUTINE_ICONS, EMBLEMS } from '../ui/art.js';
 import { $, h, reduce, centre } from '../ui/dom.js';
 import * as sound from './sound.js';
-import { ROUTINES, tasksFor, isDone, levelOf, starsFor, complete, undoComplete } from './model.js';
+import { ROUTINES, tasksFor, isDone, levelOf, starsFor, complete, undoComplete, addTask, removeTask } from './model.js';
+import { PRESETS } from './presets.js';
+
+const IDEAS_MAX = 6; // ready-made tasks offered on the home screen at once
 
 const UNDO_MS = 5000;
 
@@ -46,7 +50,7 @@ export function holdBack(id, earned) {
 export function celebrate(task, earned, day) {
   burst(centre($('main').querySelector('.now .swipe') ?? $('main')), earned);
   confetti();
-  showUndo(task, day);
+  showUndo(() => undoComplete(ctx.state, task, day));
 }
 
 /* ---------- top bar ---------- */
@@ -166,54 +170,122 @@ function buildCard(task, isNext) {
   return wrap;
 }
 
-// A finished task: its picture, its name and the stars it earned.
-function buildDone(task, stars) {
-  return h(
-    'div',
-    { class: 'swipe tile done', dataset: { id: task.id } },
+// Things to add, under the tasks still to do: a whole routine in one tap, or one ready-made task.
+function buildMore() {
+  const { state } = ctx;
+  const have = new Set(state.tasks.filter((task) => task.kid === state.active).map((task) => task.preset));
+  const missing = PRESETS.filter((preset) => !have.has(preset.preset));
+  const sets = ROUTINES.map((routine) => ({ routine, presets: missing.filter((preset) => preset.routine === routine.id) })).filter(
+    (set) => set.presets.length,
+  );
+  const groups = [];
+  if (sets.length) {
+    groups.push(
+      h(
+        'div',
+        { class: 'group' },
+        h('h3', { art: UI.plus }, 'Add a routine'),
+        h(
+          'div',
+          { class: 'sets' },
+          ...sets.map(({ routine, presets }) =>
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'set press',
+                'aria-label': `Add the ${routine.label} routine: ${presets.length} ${presets.length === 1 ? 'task' : 'tasks'}`,
+                art: ROUTINE_ICONS[routine.id],
+                onclick: () => addSet(presets),
+              },
+              h('span', { text: routine.label }),
+              h('span', { class: 'n', text: `+${presets.length}` }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  groups.push(
     h(
       'div',
-      { class: 'card' },
-      h('div', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other }),
-      h('div', { class: 'words' }, h('p', { class: 'name', text: task.name })),
-      h('span', { class: 'got', 'aria-label': `${stars} stars`, art: UI.star }, String(stars)),
+      { class: 'group' },
+      h('h3', { art: UI.plus }, 'Add a task'),
+      h(
+        'div',
+        { class: 'ideas' },
+        ...missing.slice(0, IDEAS_MAX).map((preset) =>
+          h(
+            'button',
+            { type: 'button', class: 'idea press', onclick: () => openAdd(preset.preset) },
+            h('span', { class: 'pic', art: ICONS[preset.icon] }),
+            h('span', { class: 'name', text: preset.name }),
+          ),
+        ),
+        h(
+          'button',
+          { type: 'button', class: 'idea press', onclick: () => openAdd(null) },
+          h('span', { class: 'pic', art: ICONS.other }),
+          h('span', { class: 'name', text: 'Your own' }),
+        ),
+      ),
     ),
+  );
+  return groups;
+}
+
+// Opens Add a task, with a ready-made task already picked when one was tapped.
+function openAdd(preset) {
+  if (busy) return;
+  ctx.go('add', () => {
+    ctx.pick = preset;
+  });
+}
+
+// Adds every missing ready-made task of one routine. Undo takes them all off again.
+function addSet(presets) {
+  if (busy) return;
+  const { state, today } = ctx;
+  const before = cardRects();
+  const added = presets.map((preset) => addTask(state, state.active, preset, today));
+  ctx.save();
+  renderMain();
+  settle(before);
+  ctx.note(`Added ${added.length}`);
+  showUndo(() => {
+    for (const task of added) removeTask(state, task.id);
+  });
+}
+
+// Finished tasks: one slim line at the bottom, with the stars they earned and small pictures.
+function buildDoneLine(finished, log) {
+  if (!finished.length) return null;
+  const stars = finished.reduce((sum, task) => sum + (log[task.id]?.stars ?? 0), 0);
+  const few = finished.slice(0, 6);
+  return h(
+    'div',
+    { class: 'doneline', role: 'group', 'aria-label': `Done today: ${finished.length} ${finished.length === 1 ? 'task' : 'tasks'}, ${stars} stars` },
+    h('span', { class: 'lead', text: 'Done today' }),
+    h(
+      'span',
+      { class: 'pics' },
+      ...few.map((task) => h('span', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other })),
+      finished.length > few.length ? h('span', { class: 'extra', text: `+${finished.length - few.length}` }) : null,
+    ),
+    h('span', { class: 'got', art: UI.star }, String(stars)),
   );
 }
 
 export function buildHome() {
   const { state, today } = ctx;
   const all = tasksFor(state, state.active, today);
-
-  if (!all.length) {
-    return h(
-      'main',
-      { id: 'main', class: 'home solo' },
-      h(
-        'section',
-        { class: 'now solo' },
-        h(
-          'div',
-          { class: 'swipe next alldone' },
-          h(
-            'div',
-            { class: 'card' },
-            h('p', { text: 'No tasks today' }),
-            h('button', { type: 'button', class: 'go press', art: UI.plus, onclick: () => ctx.go('add') }, 'Add a task'),
-          ),
-        ),
-      ),
-    );
-  }
-
   const log = state.done[today] ?? {};
   const pending = all.filter((task) => !isDone(state, task, today));
   const finished = all.filter((task) => isDone(state, task, today)).sort((a, b) => (log[b.id]?.at ?? 0) - (log[a.id]?.at ?? 0));
   const next = pending[0];
   const rest = pending.slice(1);
-  // The Next card keeps its place and size all day; with everything done, the last routine's full strip stays.
-  const routine = ROUTINES.find((r) => r.id === (next ?? all[all.length - 1]).routine);
 
+  // Right side, top to bottom: the tasks still to do, things to add, then the Done line.
   const later = h('section', { class: 'later' });
   for (const group of ROUTINES) {
     const tasks = rest.filter((task) => task.routine === group.id);
@@ -222,25 +294,22 @@ export function buildHome() {
       h('div', { class: 'group' }, h('h3', { art: ROUTINE_ICONS[group.id] }, group.label), h('div', { class: 'tiles' }, ...tasks.map((task) => buildCard(task, false)))),
     );
   }
-  later.append(
-    h(
-      'div',
-      { class: 'group' },
-      h('h3', { art: UI.star }, 'Done'),
-      h(
-        'div',
-        { class: 'tiles' },
-        ...(finished.length
-          ? finished.map((task) => buildDone(task, log[task.id]?.stars ?? 0))
-          : [h('div', { class: 'empty', role: 'img', 'aria-label': 'Nothing done yet', art: UI.starOff })]),
-      ),
-    ),
-  );
+  later.append(...buildMore());
+  const doneLine = buildDoneLine(finished, log);
+  if (doneLine) later.append(doneLine);
 
-  return h(
-    'main',
-    { id: 'main', class: 'home' },
-    h(
+  // Left side: the Next card keeps its place and size all day.
+  let now;
+  if (!all.length) {
+    now = h(
+      'section',
+      { class: 'now solo' },
+      h('div', { class: 'swipe next alldone' }, h('div', { class: 'card' }, h('p', { text: 'No tasks today' }))),
+    );
+  } else {
+    // With everything done, the last routine's full strip stays above the card.
+    const routine = ROUTINES.find((r) => r.id === (next ?? all[all.length - 1]).routine);
+    now = h(
       'section',
       { class: 'now' },
       h(
@@ -252,9 +321,9 @@ export function buildHome() {
       next
         ? buildCard(next, true)
         : h('div', { class: 'swipe next alldone' }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }))),
-    ),
-    later,
-  );
+    );
+  }
+  return h('main', { id: 'main', class: 'home' }, now, later);
 }
 
 function renderMain() {
@@ -392,7 +461,7 @@ async function completeTask(task, wrap, { speed = 0 } = {}) {
   settle(before);
   burst(from, earned);
   confetti();
-  showUndo(task, today);
+  showUndo(() => undoComplete(state, task, today));
   busy = false;
 }
 
@@ -495,14 +564,15 @@ function confetti() {
 
 /* ---------- undo ---------- */
 
-function showUndo(task, day) {
+// `undo` puts the data back; this redraws the screen around it.
+function showUndo(undo) {
   const pill = $('undo');
   pill.replaceChildren();
   pill.insertAdjacentHTML('beforeend', UI.undo);
   pill.append('Undo');
   pill.onclick = () => {
     const before = cardRects();
-    undoComplete(ctx.state, task, day);
+    undo();
     ctx.save();
     reset();
     renderTop();

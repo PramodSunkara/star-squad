@@ -12,6 +12,10 @@ const MIGRATIONS = {
     state.timers = Object.fromEntries(Object.keys(state.kids).map((id) => [id, null]));
     for (const task of state.tasks) task.stars = null;
   },
+  // Version 3 added the day a one-day task is planned for.
+  2: (state) => {
+    for (const task of state.tasks) task.from = null;
+  },
 };
 
 function migrate(state) {

@@ -109,10 +109,20 @@ input::placeholder {
   flex: none;
 }
 
-/* A long routine still fits its stops on the strip. */
+/* A routine with many tasks still fits: the left side never grows past its half,
+   and the strip and its stops shrink instead of pushing the Next card over the list. */
+.now {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.routine,
+.strip {
+  min-width: 0;
+}
+
 .strip .stop {
   flex: 0 1 36px;
-  min-width: 10px;
+  min-width: 0;
 }
 
 .strip .stop svg {
@@ -489,6 +499,21 @@ input::placeholder {
   padding: 0;
 }
 
+/* A one-day task: today, tomorrow, or a day from the calendar. */
+.whichday {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.whichday input {
+  flex: 1;
+  min-width: 190px;
+  min-height: 60px;
+  font-size: 20px;
+}
+
 /* Timer length and the Add button share the last row. */
 .last {
   display: flex;
@@ -760,11 +785,127 @@ input::placeholder {
   height: 22px;
 }
 
-/* Finished tasks sit flatter than the ones still to do, with the stars they earned. */
-.tile.done .card {
-  background: color-mix(in srgb, var(--card) 72%, transparent);
-  box-shadow: none;
-  touch-action: auto;
+/* The right side is a simple column: each block keeps its own height, the Done line sits at the bottom. */
+.later {
+  display: flex;
+  flex-direction: column;
+}
+
+.later > * {
+  flex: none;
+}
+
+/* Add a routine: one tap adds the whole set. */
+.sets,
+.ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.set {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 0 18px 0 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+.set svg {
+  width: 32px;
+  height: 32px;
+}
+
+.set .n {
+  min-width: 40px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Add a task: small picture buttons. */
+.idea {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 4px 18px 4px 4px;
+  border-radius: 20px;
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+.idea .pic {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+}
+
+.idea .pic svg {
+  width: 46px;
+  height: 46px;
+}
+
+.idea .name {
+  font-size: 19px;
+  white-space: nowrap;
+}
+
+/* Done today: one slim line, pushed to the bottom. */
+.doneline {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 6px 12px 6px 18px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.doneline .lead {
+  flex: none;
+}
+
+.doneline .pics {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.doneline .pic {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.doneline .pic svg {
+  width: 32px;
+  height: 32px;
+}
+
+.doneline .extra {
+  flex: none;
+  color: var(--ink-soft);
 }
 
 .got {
@@ -783,23 +924,6 @@ input::placeholder {
 .got svg {
   width: 32px;
   height: 32px;
-}
-
-/* Nothing done yet: the place where finished tasks will land. */
-.empty {
-  min-height: 84px;
-  border-radius: 24px;
-  border: 3px dashed var(--ink-soft);
-  background: color-mix(in srgb, var(--card) 60%, transparent);
-  display: grid;
-  place-items: center;
-  color: var(--ink-soft);
-}
-
-.empty svg {
-  width: 40px;
-  height: 40px;
-  opacity: 0.6;
 }
 
 /* ---------- confetti ---------- */
@@ -851,6 +975,20 @@ input::placeholder {
 
 .sheet {
   z-index: 31;
+}
+
+/* Any other number of minutes. */
+.sheet .other {
+  align-items: center;
+}
+
+.sheet .step .opt {
+  width: 72px;
+  min-height: 72px;
+}
+
+.sheet .mins {
+  font-size: 26px;
 }
 
 .whose {

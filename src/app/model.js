@@ -1,7 +1,7 @@
 // The rules of the app as plain functions: no screen, no storage.
 // Names typed on the iPad live only in the saved data on that iPad, never in this code.
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 
 export const ROUTINES = [
   { id: 'morning', label: 'Morning' },
@@ -14,7 +14,9 @@ export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const NAME_MAX = 12;
 export const TASK_NAME_MAX = 30;
 export const TIMER_CHOICES = [0, 2, 5, 10, 15, 20, 30, 45, 60]; // minutes; 0 is no timer
-export const EXTEND_CHOICES = [10, 15, 30]; // minutes offered when the time is up
+export const EXTEND_CHOICES = [5, 10]; // quick buttons for more time when the time is up
+export const EXTEND_STEPS = [1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60]; // any other number of minutes
+export const MONTHS_AHEAD = 3; // how far ahead a one-day task can be planned
 export const STARS_MAX = 5; // the most stars a parent can give one task
 export const WARN_MS = 60_000; // the warning chime plays this long before the end
 
@@ -51,9 +53,41 @@ export function dayKey(date, rolloverHour) {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
-export function weekdayOf(day) {
+const dateOf = (day) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).getDay();
+  return new Date(y, m - 1, d);
+};
+const keyOf = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+export function weekdayOf(day) {
+  return dateOf(day).getDay();
+}
+
+export function dayPlus(day, days) {
+  const date = dateOf(day);
+  date.setDate(date.getDate() + days);
+  return keyOf(date);
+}
+
+// The last day a task can be planned for.
+export function lastPlanDay(day) {
+  const date = dateOf(day);
+  date.setMonth(date.getMonth() + MONTHS_AHEAD);
+  return keyOf(date);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// "Fri 25 Dec"
+export function dayText(day) {
+  const date = dateOf(day);
+  return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
+}
+
+// A day typed or picked for a one-day task: a real day from today to the last plan day, or null.
+export function planDay(value, today) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value)) || keyOf(dateOf(value)) !== value) return null;
+  return value >= today && value <= lastPlanDay(today) ? value : null;
 }
 
 /* ---------- tasks ---------- */
@@ -71,6 +105,7 @@ export function addTask(state, kidId, fields, day) {
     routine: fields.routine,
     repeat: fields.repeat, // 'once' | 'daily' | 'days'
     days: fields.repeat === 'days' ? [...fields.days].sort() : [],
+    from: fields.repeat === 'once' && fields.from > day ? fields.from : null, // a one-day task planned for a later day
     minutes: fields.minutes ?? 0,
     stars: null, // set by a parent; null means the usual number from settings
     must: fields.must ?? true,
@@ -92,7 +127,10 @@ export function removeTask(state, taskId) {
 
 // Is this task on the list for that day?
 export function isForDay(task, day) {
-  if (task.repeat === 'once') return task.doneDay == null || task.doneDay === day; // unfinished ones carry over
+  if (task.repeat === 'once') {
+    if (task.from && day < task.from) return false; // planned for a later day
+    return task.doneDay == null || task.doneDay === day; // unfinished ones carry over
+  }
   if (task.repeat === 'days') return task.days.includes(weekdayOf(day));
   return true;
 }
@@ -139,7 +177,7 @@ export function undoComplete(state, task, day) {
 }
 
 export function repeatText(task) {
-  if (task.repeat === 'once') return 'Just once';
+  if (task.repeat === 'once') return task.from ? dayText(task.from) : 'Just once';
   if (task.repeat === 'daily') return 'Every day';
   if (task.days.join() === '1,2,3,4,5') return 'Mon to Fri';
   return task.days.map((d) => WEEKDAYS[d]).join(', ');

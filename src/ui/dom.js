@@ -26,7 +26,10 @@ export function transition(update) {
     update();
     return Promise.resolve();
   }
-  return document.startViewTransition(update).finished.catch(() => {});
+  // A transition that cannot run (the screen is hidden, or another one starts) still shows the new screen.
+  const change = document.startViewTransition(update);
+  change.ready.catch(() => {});
+  return change.finished.catch(() => {});
 }
 
 export const centre = (el) => {
