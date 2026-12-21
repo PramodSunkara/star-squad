@@ -1,0 +1,35 @@
+// Small DOM helpers shared by the app and the design preview.
+
+export const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+export const $ = (id) => document.getElementById(id);
+
+// Builds an element. Text always goes in as plain text, never as HTML.
+export function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value == null || value === false) continue;
+    if (key === 'class') el.className = value;
+    else if (key === 'text') el.textContent = value;
+    // `art` takes only the fixed SVG strings from art.js, never anything a person typed.
+    else if (key === 'art') el.insertAdjacentHTML('beforeend', value);
+    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else if (key === 'dataset') Object.assign(el.dataset, value);
+    else el.setAttribute(key, value === true ? '' : value);
+  }
+  el.append(...children.flat().filter(Boolean));
+  return el;
+}
+
+// Changes the screen with a View Transition where the iPad supports it.
+export function transition(update) {
+  if (!document.startViewTransition || reduce.matches) {
+    update();
+    return Promise.resolve();
+  }
+  return document.startViewTransition(update).finished.catch(() => {});
+}
+
+export const centre = (el) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+};

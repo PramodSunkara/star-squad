@@ -1,0 +1,115 @@
+// The parent area behind the PIN. For now: see each boy's tasks and delete one.
+// Editing, today's check, the weekly view, settings and backup come in a later stage.
+import { ICONS, UI, EMBLEMS } from '../ui/art.js';
+import { h } from '../ui/dom.js';
+import { ROUTINES, removeTask, repeatText } from './model.js';
+import { checkPin } from './pin.js';
+import { buildPinPad } from './pinpad.js';
+
+export function buildGate(ctx) {
+  const pad = buildPinPad({
+    title: 'Parents only',
+    onEnter: async (pin) => {
+      if (await checkPin(pin, ctx.state.pin)) ctx.go('parents');
+      else pad.ask({ text: 'Wrong PIN', shake: true });
+    },
+  });
+  return h(
+    'main',
+    { id: 'main', class: 'setup' },
+    h(
+      'div',
+      { class: 'panel' },
+      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }),
+      pad.el,
+    ),
+  );
+}
+
+export function buildParents(ctx) {
+  const { state } = ctx;
+  const cols = h('div', { class: 'cols' });
+  let armed = null; // the task whose bin was tapped once
+
+  function paint() {
+    cols.replaceChildren(
+      ...Object.entries(state.kids).map(([id, who]) => {
+        const tasks = state.tasks.filter((task) => task.kid === id);
+        return h(
+          'section',
+          { class: 'box' },
+          h(
+            'h2',
+            {},
+            h('span', { class: 'emblem', art: EMBLEMS[who.theme] }),
+            h('span', { class: 'label', text: who.name }),
+            h('span', { class: 'stars', art: UI.star }, String(who.stars)),
+          ),
+          tasks.length
+            ? h(
+                'ul',
+                { class: 'rows' },
+                ...tasks.map((task) =>
+                  h(
+                    'li',
+                    {},
+                    h('span', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other }),
+                    h(
+                      'span',
+                      { class: 'words' },
+                      h('span', { class: 'name', text: task.name }),
+                      h('span', { class: 'sub', text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}` }),
+                    ),
+                    armed === task.id
+                      ? h('button', {
+                          type: 'button',
+                          class: 'bin sure press',
+                          text: 'Delete',
+                          onclick: () => {
+                            removeTask(state, task.id);
+                            ctx.save();
+                            armed = null;
+                            paint();
+                          },
+                        })
+                      : h('button', {
+                          type: 'button',
+                          class: 'bin press',
+                          'aria-label': `Delete ${task.name}`,
+                          art: UI.trash,
+                          onclick: () => {
+                            armed = task.id;
+                            paint();
+                          },
+                        }),
+                  ),
+                ),
+              )
+            : h('p', { class: 'none', text: 'No tasks yet' }),
+        );
+      }),
+    );
+  }
+  paint();
+
+  const base = import.meta.env.BASE_URL;
+  return h(
+    'main',
+    { id: 'main', class: 'add parents' },
+    h(
+      'header',
+      { class: 'bar' },
+      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }),
+      h('h1', { text: 'Parents' }),
+      h('span', { class: 'ver', text: `v${ctx.version}` }),
+    ),
+    cols,
+    h(
+      'footer',
+      { class: 'foot' },
+      h('p', { text: 'The PIN keeps children out. It is not strong security.' }),
+      h('a', { href: `${base}preview.html`, text: 'Design preview' }),
+      h('a', { href: `${base}test.html`, text: 'iPad test page' }),
+    ),
+  );
+}

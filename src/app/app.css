@@ -1,0 +1,666 @@
+/* Screens the app adds to the approved look: setup, PIN pad, add a task, parents.
+   Same cards, colours, type and motion rules as ui.css. */
+
+[hidden] {
+  display: none !important;
+}
+
+#top {
+  grid-row: 1;
+  padding-top: calc(12px + env(safe-area-inset-top));
+}
+
+#main {
+  grid-row: 2;
+  min-height: 0;
+}
+
+/* Only the home screen has the top bar. */
+body:not([data-screen='home']) #top {
+  display: none;
+}
+
+/* Typing is the one place where text may be selected. */
+input {
+  font: inherit;
+  color: var(--ink);
+  -webkit-user-select: text;
+  user-select: text;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 68px;
+  padding: 0 20px;
+  border-radius: 20px;
+  border: 3px solid var(--line);
+  background: #ffffff;
+  font-size: 24px;
+  font-weight: 700;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--primary);
+}
+
+input::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.75;
+}
+
+.emblem {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+}
+
+.emblem svg {
+  width: 42px;
+  height: 42px;
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The main button on a screen. */
+.go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 72px;
+  padding: 0 36px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 26px;
+  font-weight: 800;
+  box-shadow: 0 5px 0 var(--primary-deep);
+}
+
+.go svg {
+  width: 30px;
+  height: 30px;
+}
+
+.go:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- top bar: long names give way, buttons never shrink ---------- */
+
+.who {
+  min-width: 0;
+}
+
+.who button {
+  min-width: 0;
+}
+
+.score,
+.parent {
+  flex: none;
+}
+
+/* A long routine still fits its stops on the strip. */
+.strip .stop {
+  flex: 0 1 36px;
+  min-width: 10px;
+}
+
+.strip .stop svg {
+  max-width: 100%;
+}
+
+.alldone .go svg {
+  width: 30px;
+  height: 30px;
+}
+
+/* The Update prompt waits in the bottom corner, away from the Next card and its buttons. */
+#update {
+  left: auto;
+  right: calc(20px + env(safe-area-inset-right));
+  transform: translateY(140%);
+  background: var(--primary);
+}
+
+#update.show {
+  transform: translateY(0);
+}
+
+/* ---------- setup and the PIN ---------- */
+
+.setup {
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right))
+    calc(20px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+}
+
+.panel {
+  position: relative;
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 28px 32px 24px;
+  border-radius: var(--r-card);
+  background: var(--card);
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--ink) 10%, transparent),
+    0 16px 30px -14px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.panel h1 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 44px;
+  font-weight: 800;
+}
+
+.panel h1 svg {
+  width: 52px;
+  height: 52px;
+}
+
+.ask {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.fine {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.field input {
+  flex: 1;
+}
+
+.panel .back {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  background: var(--soft);
+  box-shadow: none;
+}
+
+.pinpad {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.pinpad h2 {
+  margin: 0;
+  min-height: 68px;
+  padding: 0 64px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.dots {
+  display: flex;
+  gap: 16px;
+}
+
+.dots i {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 4px solid var(--line);
+  background: #ffffff;
+}
+
+.dots i.on {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.pin-msg {
+  margin: 0;
+  min-height: 24px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--primary-deep);
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(3, 88px);
+  gap: 12px;
+}
+
+.key {
+  height: 76px;
+  border-radius: 24px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 32px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.key svg {
+  width: 34px;
+  height: 34px;
+}
+
+/* ---------- add a task, and the parent area ---------- */
+
+.add {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: calc(14px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 0
+    calc(20px + env(safe-area-inset-left));
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.bar h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bar .for {
+  margin-left: auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 68px;
+  padding: 6px 20px 6px 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.bar .ver {
+  margin-left: auto;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 4px calc(20px + env(safe-area-inset-bottom));
+  margin: 0 -4px;
+  scrollbar-width: none;
+}
+
+.cols::-webkit-scrollbar {
+  display: none;
+}
+
+.box {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--r-card);
+  background: var(--card);
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--ink) 10%, transparent),
+    0 16px 30px -14px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.box h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.box h3 {
+  margin: 2px 0 -4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+/* Ready-made picture tasks. */
+.picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pick {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 6px 12px;
+  border-radius: 22px;
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.pick .pic {
+  background: none;
+}
+
+.pick .pic svg {
+  width: 84px;
+  height: 84px;
+}
+
+.pick .name {
+  font-size: 18px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.pick[aria-pressed='true'] {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 4px var(--primary);
+}
+
+.pick:disabled {
+  opacity: 0.55;
+}
+
+.pick .tick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.pick .tick svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Choices in the "make your own" form. */
+.own input {
+  width: 100%;
+}
+
+.opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 60px;
+  min-width: 60px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.opt svg {
+  width: 28px;
+  height: 28px;
+}
+
+.opt[aria-pressed='true'] {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.pictures .opt {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: 18px;
+}
+
+.pictures .opt svg {
+  width: 50px;
+  height: 50px;
+}
+
+.pictures .opt[aria-pressed='true'] {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 4px var(--primary);
+}
+
+.days .opt {
+  padding: 0 10px;
+}
+
+/* The four routines sit in one row: picture above the word. */
+.when {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.when .opt {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 76px;
+  padding: 6px 4px;
+  border-radius: 20px;
+  font-size: 16px;
+}
+
+.own .go {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+/* Parents. */
+.parents {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.parents .cols {
+  padding-bottom: 12px;
+}
+
+.box h2 .stars {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.box h2 .stars svg {
+  width: 28px;
+  height: 28px;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--soft);
+}
+
+.rows .pic {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.rows .pic svg {
+  width: 46px;
+  height: 46px;
+}
+
+.rows .words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.rows .name {
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.rows .sub {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.bin {
+  flex: none;
+  min-width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink-soft);
+  display: grid;
+  place-items: center;
+}
+
+.bin svg {
+  width: 30px;
+  height: 30px;
+}
+
+.bin.sure {
+  padding: 0 18px;
+  background: #b3261e;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.none {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+  margin-bottom: calc(10px + env(safe-area-inset-bottom));
+  padding: 4px 18px;
+  border-radius: 20px;
+  background: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.foot p {
+  margin: 0;
+  flex: 1 1 320px;
+}
+
+.foot a {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+}
+
+@media (orientation: portrait) {
+  .top {
+    gap: 10px;
+  }
+
+  .score {
+    gap: 10px;
+    padding-right: 16px;
+  }
+
+  .score .bar {
+    width: 64px;
+  }
+
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Short notes drop in at the top centre, clear of every card and button. Taps pass through them. */
+.pill.note {
+  bottom: auto;
+  top: calc(14px + env(safe-area-inset-top));
+  transform: translate(-50%, -160%);
+}
+
+.pill.note.show {
+  transform: translate(-50%, 0);
+}
+
+/* A typed name can be one long word: it wraps inside its card instead of running under the button. */
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

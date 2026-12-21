@@ -7,16 +7,19 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Star Squad" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Star Squad</title>
   </head>
-  <body>
-    <main id="app">
-      <h1>Star Squad</h1>
-      <p>Coming soon</p>
-      <p class="version" id="version"></p>
-      <p><a href="preview.html">Design preview</a></p>
-      <p><a href="test.html">iPad test page</a></p>
-    </main>
+  <body data-theme="space" data-kid="big">
+    <div class="app" id="app">
+      <div class="scene" id="scene"></div>
+      <header class="top" id="top"></header>
+      <main id="main"></main>
+      <div class="fx" id="fx"></div>
+      <button class="pill press" id="undo" type="button"></button>
+      <div class="pill note" id="note" role="status"></div>
+      <button class="pill press" id="update" type="button"></button>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

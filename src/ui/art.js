@@ -101,6 +101,11 @@ export const ICONS = {
     <rect x="23" y="44" width="26" height="16" rx="8" fill="#FFFFFF"/>
     <path d="M46 48h32a10 10 0 0 1 10 10v10H46z" fill="#A78BFA"/>`,
   ),
+  other: svg(
+    '0 0 96 96',
+    `<rect x="14" y="14" width="68" height="68" rx="18" fill="#FDE68A"/>
+    <path d="M48 24l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="#FFC83D" stroke="#D98E04" stroke-width="3.500" stroke-linejoin="round"/>`,
+  ),
 };
 
 /* ---------- small interface marks (24 x 24, drawn in the current text colour) ---------- */
@@ -121,6 +126,9 @@ export const UI = {
     '0 0 24 24',
     `<path d="M12 2.300l2.900 6.200 6.800.800-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.800z" fill="#FFC83D" stroke="#D98E04" stroke-width="1.400" stroke-linejoin="round"/>`,
   ),
+  plus: svg('0 0 24 24', line('M12 5v14M5 12h14')),
+  trash: svg('0 0 24 24', line('M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10 11v5M14 11v5')),
+  erase: svg('0 0 24 24', line('M9 5.500h10.500v13H9L3.500 12zM12 9.500l5 5M17 9.500l-5 5')),
   starOff: svg(
     '0 0 24 24',
     `<path d="M12 2.300l2.900 6.200 6.800.800-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.800z" fill="#FFFFFF" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/>`,
@@ -145,6 +153,11 @@ export const ROUTINE_ICONS = {
     '0 0 48 48',
     `<path d="M30 6a18 18 0 1 0 14 26 15 15 0 0 1-14-26z" fill="#A78BFA"/>
     <path d="M12 8l1.800 4.700 4.700 1.800-4.700 1.800L12 21l-1.800-4.700-4.700-1.800 4.700-1.800z" fill="#FFC83D"/>`,
+  ),
+  anytime: svg(
+    '0 0 48 48',
+    `<circle cx="24" cy="24" r="19" fill="#2DD4BF"/>
+    <path d="M24 10l3.600 10.400L38 24l-10.400 3.600L24 38l-3.600-10.400L10 24l10.400-3.600z" fill="#FFFFFF"/>`,
   ),
 };
 

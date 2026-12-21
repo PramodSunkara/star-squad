@@ -29,3 +29,17 @@ One line per decision, newest last.
 - 2026-12-20: Little brother's tiles are picture first with one wide check bar (64 px tall); no word is ever split across lines.
 - 2026-12-20: Undo appears in the top corner of the Next card, clear of every button, and cannot be tapped while hidden.
 - 2026-12-20: Preview limits: no spoken task names (voice still open), timers run in 20 seconds, parent area not included, frame rate not measured (the Mac's built-in browser throttles animation). iPad: UNVERIFIED.
+- 2026-12-20: DESIGN GATE PASSED. The parent approved design preview v0.0.3 as shown (look, font, timer, motion, all four themes). Whether he viewed it on the iPad was not stated, so smoothness on the iPad stays UNVERIFIED until the Stage 1 test.
+- 2026-12-21: Stage 1 built as v0.1.0: first-launch setup (two names, parent PIN), two profiles with a switch, add a task (nine ready-made picture tiles, or a typed one with picture, routine and repeat), once / every day / chosen weekdays, home with Next, swipe or check to finish, 1 star per task, undo for 5 seconds, data saved on the iPad, offline install.
+- 2026-12-21: New screens not in the approved preview (setup, PIN pad, add a task, parent list, the + button, the Home Screen icon) are built in the approved look. They are PROPOSALS until the parent approves them at the Stage 1 check.
+- 2026-12-21: The routine heading, progress strip and 4 am day change are in Stage 1 already: the strip is part of the approved home screen, and repeating tasks cannot work without a day change. Stage 2 keeps the timer, warning, alarm and keep-awake.
+- 2026-12-21: A task stores its time limit and must-do flag from the start, but nothing shows or sets them until the timer (Stage 2) and fun breaks (Stage 3) exist.
+- 2026-12-21: Parent area in Stage 1 is the PIN gate plus delete (two taps) only, so a wrongly added task can be removed. Edit, today's check, weekly view, settings and backup stay in Stage 4.
+- 2026-12-21: Ready-made "Pack bag" and "Homework" repeat Monday to Friday; the other seven repeat every day. A note says so when a task is added for other days.
+- 2026-12-21: Limits: a child's name is up to 12 letters, a task name up to 30. Long names shorten with "…" in the top bar rather than push the screen wider.
+- 2026-12-21: The PIN is four digits, stored salted and hashed (PBKDF2-SHA-256, 150,000 rounds). No lock-out after wrong tries: it is a child-gate, and the parent area says so.
+- 2026-12-21: A new version no longer reloads by itself. An "Update" button appears in the bottom corner and the app updates when it is tapped.
+- 2026-12-21: Home Screen icon: the app's own gold star on the Space purple, drawn for this project and turned into PNG with the Mac's built-in `sips`. Nothing downloaded. Source kept in docs/icon-source.svg.
+- 2026-12-21: The design preview page stays for now (reached from the parent area) because the timer and two of the themes exist only there. It shares its art and styles with the app, so there is one copy of each. It goes when Stages 2 and 4 are in.
+- 2026-12-21: Stage 1 checks on the Mac: rules tested with 30+ cases in Node; full flow run on the production build (strict CSP, offline worker) in Chrome at 60 fps and in the built-in browser at 1180x820, 820x1180 and 1024x768. Typed HTML shows as plain text. iPad: UNVERIFIED.
+- 2026-12-21: I do not type a PIN on the live site (only on this Mac's local copy), so my live check covers loading, files and errors only. The full flow on the live site is the parent's iPad test.

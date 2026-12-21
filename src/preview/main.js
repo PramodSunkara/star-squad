@@ -1,7 +1,9 @@
 // Clickable design preview. Sample data only: no real names, nothing is saved.
-import './style.css';
+import '../ui/ui.css';
+import './preview.css';
 import { gsap } from 'gsap';
-import { ICONS, UI, ROUTINE_ICONS, EMBLEMS, SCENES } from './art.js';
+import { ICONS, UI, ROUTINE_ICONS, EMBLEMS, SCENES } from '../ui/art.js';
+import { $, h, transition, centre, reduce } from '../ui/dom.js';
 
 const THEMES = [
   { id: 'cars', label: 'Cars' },
@@ -19,8 +21,6 @@ const DEMO_TIMER_MS = 20_000; // every timer runs in 20 seconds here
 const UNDO_MS = 5000;
 const ALARM_URL = `${import.meta.env.BASE_URL}sounds/alarm-clock.mp3`;
 
-const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-const $ = (id) => document.getElementById(id);
 const app = $('app');
 const fx = $('fx');
 
@@ -75,37 +75,6 @@ let undoTimer;
 let noteTimer;
 
 const kid = () => state.kids[state.kid];
-
-/* ---------- tiny DOM helper ---------- */
-
-function h(tag, props = {}, ...children) {
-  const el = document.createElement(tag);
-  for (const [key, value] of Object.entries(props)) {
-    if (value == null || value === false) continue;
-    if (key === 'class') el.className = value;
-    else if (key === 'text') el.textContent = value;
-    // `art` takes only the fixed SVG strings from art.js, never anything a person typed.
-    else if (key === 'art') el.insertAdjacentHTML('beforeend', value);
-    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
-    else if (key === 'dataset') Object.assign(el.dataset, value);
-    else el.setAttribute(key, value === true ? '' : value);
-  }
-  el.append(...children.flat().filter(Boolean));
-  return el;
-}
-
-function transition(update) {
-  if (!document.startViewTransition || reduce.matches) {
-    update();
-    return Promise.resolve();
-  }
-  return document.startViewTransition(update).finished.catch(() => {});
-}
-
-const centre = (el) => {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-};
 
 /* ---------- preview bar ---------- */
 
