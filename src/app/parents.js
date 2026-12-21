@@ -121,7 +121,17 @@ export function buildParents(ctx) {
       { class: 'bar' },
       h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }),
       h('h1', { text: 'Parents' }),
-      h('span', { class: 'ver', text: `v${ctx.version}` }),
+      h('span', { class: 'ver', text: `Version ${ctx.version}` }),
+      h('button', {
+        type: 'button',
+        class: 'check press',
+        text: 'Check for update',
+        onclick: async () => {
+          ctx.note('Checking');
+          const found = await ctx.checkUpdate();
+          ctx.note(found === 'found' ? 'Update found' : found === 'current' ? 'Up to date' : 'Cannot check now');
+        },
+      }),
     ),
     cols,
     h(

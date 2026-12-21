@@ -139,13 +139,36 @@ document.addEventListener(
 document.addEventListener('click', () => sound.unlock(), true);
 
 // A new version waits until someone taps Update, so it never reloads in the middle of a task.
+let worker = null;
 const updateSW = registerSW({
   onNeedRefresh() {
     const pill = $('update');
     pill.textContent = 'Update';
     pill.onclick = () => updateSW(true);
     pill.classList.add('show');
+    document.body.classList.add('update-ready');
+  },
+  onRegisteredSW(url, registration) {
+    worker = registration ?? null;
   },
 });
+
+// The iPad keeps a Home Screen app open for days without loading it again, so it looks for a new
+// version each time the app comes back to the front, once an hour, and when a parent asks.
+// Answers 'found' (the Update button shows once it is downloaded), 'current' or 'offline'.
+async function checkUpdate() {
+  if (!worker) return 'offline';
+  try {
+    await worker.update();
+  } catch {
+    return 'offline';
+  }
+  return worker.installing || worker.waiting ? 'found' : 'current';
+}
+ctx.checkUpdate = checkUpdate;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') checkUpdate();
+});
+setInterval(checkUpdate, 3_600_000);
 
 start();
