@@ -183,11 +183,26 @@ async function start() {
 // The parent area closes by itself when nobody has touched it for five minutes, also while the iPad slept,
 // so it is not left open for the boys. The PIN is asked again.
 const PARENT_IDLE_MS = 5 * 60_000;
+const CHOOSER_MS = 15 * 60_000;
 let lastTouch = Date.now();
-for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, () => (lastTouch = Date.now()), true);
+// The iPad's photo or file chooser lies over the app, and touches in it never reach the page. The time a parent
+// spends in one is not "nobody is here"; it counts again from the moment the chooser closes. An iPad that does
+// not say when a chooser closes must not keep the parent area open for good, so a chooser counts for 15 minutes.
+let chooserAt = 0;
+const isChooser = (e) => e.target instanceof HTMLInputElement && e.target.type === 'file';
+const touched = () => {
+  lastTouch = Date.now();
+  chooserAt = 0;
+};
+for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, touched, true);
+document.addEventListener('click', (e) => isChooser(e) && (chooserAt = Date.now()), true);
+for (const kind of ['change', 'cancel']) document.addEventListener(kind, (e) => isChooser(e) && touched(), true);
+window.addEventListener('focus', () => chooserAt && touched());
 function checkIdle() {
+  const now = Date.now();
+  if (chooserAt && now - chooserAt < CHOOSER_MS) return;
   const inParentArea = screen === 'parents' || screen === 'pin' || (screen === 'add' && ctx.parentAdd);
-  if (inParentArea && Date.now() - lastTouch > PARENT_IDLE_MS) go('home');
+  if (inParentArea && now - lastTouch > PARENT_IDLE_MS) go('home');
 }
 
 // Every tap on a button makes a soft sound. Buttons with their own sound (switch, done) say so with data-sound.

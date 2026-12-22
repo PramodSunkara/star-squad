@@ -59,13 +59,17 @@ export function buildSettings(ctx, redraw, leave) {
     // An emptied field goes back to what it was, like an emptied name.
     const typed = (input, was) => (input.value.trim() === '' ? was : Number(input.value));
     const clean = cleanSettings({ ...settings, levels: levelInputs.map((input, i) => typed(input, settings.levels[i])), levelStep: typed(stepInput, settings.levelStep) });
+    const changed = clean.levelStep !== settings.levelStep || clean.levels.some((value, i) => value !== settings.levels[i]);
+    // A level a boy really reached and has not been shown yet (the team bonus came while he was away) still waits.
+    const kids = Object.values(state.kids);
+    const waiting = kids.map((who) => Math.max(0, levelOf(who.stars, settings).level - who.topLevel));
     settings.levels = clean.levels;
     settings.levelStep = clean.levelStep;
-    // New numbers are not a level-up: nothing is celebrated now, and the next level a boy really reaches is.
-    for (const who of Object.values(state.kids)) who.topLevel = levelOf(who.stars, settings).level;
+    // New numbers are not a level-up: the jump they cause is not celebrated, and the next level he really reaches is.
+    kids.forEach((who, i) => (who.topLevel = Math.max(1, levelOf(who.stars, settings).level - waiting[i])));
     levelInputs.forEach((input, i) => (input.value = String(clean.levels[i])));
     stepInput.value = String(clean.levelStep);
-    saved();
+    if (changed) saved();
   }
   const levels = h(
     'div',
@@ -242,7 +246,8 @@ export function buildSettings(ctx, redraw, leave) {
       const { state: next, savedAt } = found;
       // The day and time on this iPad's clock, so two backups of one day can be told apart.
       const at = new Date(savedAt);
-      const when = Number.isNaN(at.getTime()) ? '' : `Saved ${dayText(dayKey(at, 0))}, ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · `;
+      const year = Number.isNaN(at.getTime()) || at.getFullYear() === new Date().getFullYear() ? '' : ` ${at.getFullYear()}`; // only for another year
+      const when = Number.isNaN(at.getTime()) ? '' : `Saved ${dayText(dayKey(at, 0))}${year}, ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · `;
       const names = Object.values(next.kids)
         .map((who) => `${who.name}: ${plural(who.stars, 'star')}`)
         .join(' · ');
