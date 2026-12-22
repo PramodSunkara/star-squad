@@ -2,7 +2,7 @@
 // then the alarm rings and the app asks "Did you finish?". The screen stays awake while a timer runs.
 import { gsap } from 'gsap';
 import { UI, EMBLEMS } from '../ui/art.js';
-import { $, h } from '../ui/dom.js';
+import { $, h, guardSheet, shield } from '../ui/dom.js';
 import * as sound from './sound.js';
 import { EXTEND_CHOICES, EXTEND_STEPS, startTimer, stopTimer, extendTimer, timerDue, timerPart, isOnTime, finishTask } from './model.js';
 import * as speech from './speech.js';
@@ -207,6 +207,7 @@ function openSheet(kidId) {
     ),
   );
   $('app').append(back, el);
+  guardSheet(el, back);
   el.getBoundingClientRect(); // so it slides up from below instead of just appearing
   back.classList.add('open');
   el.classList.add('open');
@@ -230,10 +231,8 @@ function closeSheet() {
   holdCheers(false);
   el.classList.remove('open');
   back.classList.remove('open');
-  setTimeout(() => {
-    el.remove();
-    back.remove();
-  }, 450);
+  setTimeout(() => el.remove(), 450);
+  shield(back);
 }
 
 function extend(kidId, minutes) {

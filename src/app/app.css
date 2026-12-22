@@ -346,6 +346,22 @@ body.update-ready #main {
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--ink) 50%, transparent);
 }
 
+.bar .sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar .sound svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.bar .sound.off svg {
+  opacity: 0.4;
+}
+
 .cols {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -982,10 +998,6 @@ body.update-ready #main {
 
 /* ---------- "Did you finish?" over any screen ---------- */
 
-.sheet-back:not(.open) {
-  pointer-events: none;
-}
-
 .sheet-back {
   z-index: 30;
 }
@@ -1563,6 +1575,11 @@ button.score {
 @media (orientation: portrait) {
   .book {
     grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  /* Add a task: the ready-made tiles take two rows, so the details and Add fit on the screen below them. */
+  .picks {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   /* Edit a task: the details and Save come first, photo and voice below. */

@@ -78,6 +78,7 @@ const homeFor = () => (ctx.state.timers[ctx.state.active] ? 'timer' : 'home');
 async function go(next, prepare) {
   home.reset();
   speech.hush();
+  sound.setQuiet(ctx.state.settings.muted);
   media.stopVoice();
   prepare?.();
   screen = next === 'home' ? homeFor() : next;
@@ -124,7 +125,8 @@ function checkDay() {
   prune(ctx.state, now);
   ctx.save();
   media.sweep(ctx.state.tasks.map((task) => task.id));
-  if (screen === 'home' || screen === 'timer' || screen === 'stars') go(screen === 'stars' ? 'stars' : 'home');
+  // A parent screen left open overnight could show a task that has just been tidied away, so it closes.
+  if (screen !== 'setup') go(screen === 'stars' ? 'stars' : 'home');
 }
 
 async function start() {
@@ -180,7 +182,11 @@ const updateSW = registerSW({
   onNeedRefresh() {
     const pill = $('update');
     pill.textContent = 'Update';
-    pill.onclick = () => updateSW(true);
+    pill.onclick = () => {
+      updateSW(true);
+      // A copy still on its very first load is not told when the new version takes over, so it loads again itself.
+      setTimeout(() => location.reload(), 2000);
+    };
     pill.classList.add('show');
     document.body.classList.add('update-ready');
   },

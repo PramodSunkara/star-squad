@@ -155,7 +155,7 @@ export function buildAdd(ctx) {
             recording
               ? button('Stop', UI.stop, () => recording?.stop(), ' live')
               : button(starting ? 'Starting' : hasVoice ? 'Record again' : 'Record', UI.mic, startRecording),
-            hasVoice && !recording && !starting ? button('Play', UI.speaker, () => media.playVoice(task.id)) : null,
+            hasVoice && !recording && !starting ? button('Play', UI.speaker, () => (ctx.state.settings.muted ? ctx.note('Sound is off') : media.playVoice(task.id))) : null,
             hasVoice && !recording && !starting
               ? button('Remove', UI.trash, async () => {
                   media.stopVoice();
@@ -168,7 +168,9 @@ export function buildAdd(ctx) {
           )
         : h('p', { class: 'none', text: 'This iPad cannot record here' }),
       h('h3', { text: 'Hear it' }),
-      h('div', { class: 'opts' }, button('Say the task', UI.speaker, () => sayTask({ ...task, name: cleanText(name.value, TASK_NAME_MAX) || task.name }))),
+      h('div', { class: 'opts' }, button('Say the task', UI.speaker, () =>
+          ctx.state.settings.muted ? ctx.note('Sound is off') : sayTask({ ...task, name: cleanText(name.value, TASK_NAME_MAX) || task.name }),
+        )),
       h(
         'div',
         { class: 'last' },
@@ -269,8 +271,8 @@ export function buildAdd(ctx) {
     onchange: () => {
       if (!dayInput.value) return; // half typed
       const day = planDay(dayInput.value, today);
-      if (!day) ctx.note('Pick a day in the next 3 months');
-      form.from = day ?? today;
+      if (day) form.from = day;
+      else ctx.note('Pick a day in the next 3 months'); // the day chosen before stays
       refresh();
     },
   });

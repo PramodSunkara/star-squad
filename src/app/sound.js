@@ -15,6 +15,13 @@ const CLIPS = {
 
 let audio = null;
 let loading = null;
+let quiet = false; // the parents' Sound switch is off: no clip plays and nothing is said
+
+export function setQuiet(on) {
+  quiet = on === true;
+}
+
+export const isQuiet = () => quiet;
 const buffers = {};
 
 async function loadAll() {
@@ -48,7 +55,7 @@ export function wake() {
 }
 
 export function play(name, { loop = false } = {}) {
-  if (!audio || !buffers[name]) return null;
+  if (quiet || !audio || !buffers[name]) return null;
   wake();
   try {
     const source = audio.createBufferSource();

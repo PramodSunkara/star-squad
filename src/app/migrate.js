@@ -33,6 +33,7 @@ const MIGRATIONS = {
     state.team = {};
     state.picked = Object.fromEntries(Object.keys(state.kids).map((id) => [id, null]));
     state.cheers = Object.fromEntries(Object.keys(state.kids).map((id) => [id, []]));
+    state.settings.muted = false; // the parents' Sound switch
     // Days already in the done log count towards the streaks.
     for (const day of Object.keys(state.done).sort()) syncDay(state, day);
   },

@@ -32,6 +32,39 @@ export function transition(update) {
   return change.finished.catch(() => {});
 }
 
+// A sheet that opens under a tapping finger: its buttons do nothing until the tapping has paused,
+// so a run of taps meant for what was there before does not answer it unseen.
+export function guardSheet(el, back, first = 800, pause = 650) {
+  let until = performance.now() + first;
+  const down = () => {
+    const now = performance.now();
+    if (now < until) until = now + pause;
+  };
+  el.addEventListener('pointerdown', down, true);
+  back.addEventListener('pointerdown', down, true);
+  el.addEventListener(
+    'click',
+    (e) => {
+      if (performance.now() >= until) return;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
+}
+
+// A closed sheet's dim layer stays a moment longer, unseen, and swallows taps until the tapping pauses:
+// a second tap meant for the sheet's button must not land on whatever was behind it.
+export function shield(back, pause = 650) {
+  let timer;
+  const arm = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => back.remove(), pause);
+  };
+  back.addEventListener('pointerdown', arm);
+  arm();
+}
+
 export const centre = (el) => {
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };

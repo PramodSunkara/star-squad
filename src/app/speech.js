@@ -1,6 +1,8 @@
 // Read aloud with the iPad's own voice. Nothing is downloaded or sent anywhere.
 // A parent picks the voice and the speed in the parent area; the pitch is raised a little to sound brighter.
 
+import { isQuiet } from './sound.js';
+
 const synth = () => window.speechSynthesis;
 export const canSpeak = () => 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
@@ -21,7 +23,7 @@ if (canSpeak()) synth().getVoices();
 
 // Says the text. `voice` is the parent's setting: { name, rate, pitch }.
 export function say(text, voice = {}) {
-  if (!canSpeak() || !text) return false;
+  if (isQuiet() || !canSpeak() || !text) return false;
   try {
     const words = new SpeechSynthesisUtterance(String(text));
     const voices = listVoices();

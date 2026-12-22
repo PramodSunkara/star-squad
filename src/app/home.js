@@ -2,7 +2,7 @@
 // stars, confetti, undo, and the cheers that follow a finished task (sticker, fun break, team bonus, new level).
 import { gsap } from 'gsap';
 import { ICONS, UI, ROUTINE_ICONS, EMBLEMS, STICKERS, BUDDY } from '../ui/art.js';
-import { $, h, reduce, centre } from '../ui/dom.js';
+import { $, h, reduce, centre, guardSheet, shield } from '../ui/dom.js';
 import * as sound from './sound.js';
 import * as speech from './speech.js';
 import * as media from './media.js';
@@ -37,9 +37,25 @@ let undoTimer;
 const shown = {}; // the star count on screen, which trails the real one while a star is flying
 let cheer = null; // the cheer on screen now: { el, back, item }
 let held = false; // "Did you finish?" is open: cheers wait behind it
-let calm = 0; // no check tap finishes a task before this time, so a run of taps finishes only one
+let calm = 0; // until this time a tap near `spot` finishes nothing, so a run of taps finishes only one task
+let spot = null; // where the finger was at the last finish; null means anywhere on the screen
 
 const CALM_MS = 650;
+const NEAR = 80; // px: a tap this close to the last finish is the same run of taps
+
+// Where a tap landed; null for a key press or anything else without a place.
+const placeOf = (e) => (e && (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : null);
+
+// True for a tap that belongs to the run of taps that just finished a task: the next card arrived under the
+// finger before he saw it. Such a tap keeps the wait going. A tap somewhere else is a new choice and counts.
+function tooSoon(e) {
+  const now = performance.now();
+  if (now >= calm) return false;
+  const at = placeOf(e);
+  if (spot && at && Math.hypot(at.x - spot.x, at.y - spot.y) > NEAR) return false;
+  calm = now + CALM_MS;
+  return true;
+}
 
 // The cheers waiting for one child. They are saved with everything else, so closing the app loses none.
 const waiting = (id) => ((ctx.state.cheers ??= {})[id] ??= []);
@@ -94,6 +110,7 @@ export function picOf(task, extra = '') {
 
 // Says a task out loud: the parent's recording when there is one, else the iPad's voice.
 export function sayTask(task) {
+  if (sound.isQuiet()) return;
   if (task.voice && media.playVoice(task.id)) return;
   speech.say(`${task.name}!`, ctx.state.settings.voice);
 }
@@ -187,13 +204,13 @@ function buildCard(task, isNext) {
     dataset: { sound: 'none' },
     'aria-label': `Done: ${task.name}`,
     art: UI.check,
-    onclick: () => completeTask(task, wrap, { tapped: true }),
+    onclick: (e) => completeTask(task, wrap, { tapped: true, at: e }),
   });
 
   let card;
   if (isNext) {
     const start = task.minutes
-      ? h('button', { type: 'button', class: 'start press', art: little ? UI.play : UI.clock, onclick: () => !busy && ctx.startTimer(task) }, 'Start')
+      ? h('button', { type: 'button', class: 'start press', art: little ? UI.play : UI.clock, onclick: (e) => !busy && !tooSoon(e) && ctx.startTimer(task) }, 'Start')
       : null;
     card = h(
       'div',
@@ -456,7 +473,7 @@ function makeSwipeable(wrap, card, task, isNext) {
     const flick = speed > 0.6 && dx > 40;
     const left = !isNext && (dx < -Math.min(90, card.offsetWidth * 0.3) || (speed < -0.6 && dx < -30));
     if (e.type === 'pointerup' && (far || flick)) {
-      completeTask(task, wrap, { speed });
+      completeTask(task, wrap, { speed, at: e });
     } else if (e.type === 'pointerup' && left) {
       if (kid().readAloud) sayTask(task);
       pickCard(task);
@@ -509,14 +526,15 @@ function settle(before) {
 }
 
 // `tapped`: from the check button. A run of taps on the same spot would finish one task after another as each
-// new card arrives under the finger, so after a finish the check waits for a short pause in the tapping.
-async function completeTask(task, wrap, { speed = 0, tapped = false } = {}) {
+// new card arrives under the finger, so after a finish that spot waits for a short pause in the tapping.
+// `at`: the tap or the end of the swipe, for where the finger is.
+async function completeTask(task, wrap, { speed = 0, tapped = false, at = null } = {}) {
   const { state, today } = ctx;
-  const now = performance.now();
-  if (tapped && (busy || now < calm)) {
-    calm = now + CALM_MS;
+  if (tapped && busy) {
+    calm = performance.now() + CALM_MS;
     return;
   }
+  if (tapped && tooSoon(at)) return;
   // A timer started in the same moment wins: the task is finished from the timer screen.
   if (busy || state.timers[state.active] || isDone(state, task, today)) return;
   busy = true;
@@ -558,6 +576,7 @@ async function completeTask(task, wrap, { speed = 0, tapped = false } = {}) {
   showUndo(() => undoFinish(state, task, today, out), () => forgetCheers(task, today));
   showCheers(CHEER_WAIT);
   calm = performance.now() + CALM_MS;
+  spot = placeOf(at);
   busy = false;
 }
 
@@ -681,9 +700,11 @@ function openCheer(item) {
     h('button', { type: 'button', class: 'done-btn press', art: UI.check, onclick: closeCheer }, body.button),
   );
   $('app').append(back, el);
+  guardSheet(el, back);
   el.getBoundingClientRect(); // so it slides up from below instead of just appearing
   back.classList.add('open');
   el.classList.add('open');
+  liftUndo(el);
   cheer = { el, back, item };
   clearTimeout(undoTimer); // Undo stays while he looks at the cheer
   sound.play(body.sound);
@@ -716,12 +737,19 @@ function closeCheer() {
   speech.hush();
   el.classList.remove('open');
   back.classList.remove('open');
-  setTimeout(() => {
-    el.remove();
-    back.remove();
-  }, 450);
+  setTimeout(() => el.remove(), 450);
+  shield(back);
   if ($('undo').classList.contains('show')) undoTimer = setTimeout(hideUndo, 3000);
   showCheers(500); // the next one, if any
+}
+
+// Undo stays in reach while a cheer is open. On a short screen the sheet would come up under it,
+// so there it moves to just above the sheet.
+function liftUndo(el) {
+  const pill = $('undo');
+  if (!pill.classList.contains('show')) return;
+  const limit = $('app').clientHeight - el.offsetHeight - pill.offsetHeight - 16;
+  if (parseFloat(pill.style.top) > limit) pill.style.top = `${Math.max(12, limit)}px`;
 }
 
 // Takes any open cheer off the screen at once: the screen is changing, or the task was undone.
@@ -759,7 +787,7 @@ function burst(from, earned) {
     if (!reduce.matches) gsap.fromTo($('count'), { scale: 1.3 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' });
   };
   if (reduce.matches) {
-    shown[id] = who.stars;
+    sync(id); // a team bonus still waits for its cheer
     setShown(id);
     return;
   }

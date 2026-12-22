@@ -1109,11 +1109,7 @@ svg {
 
 /* ---------- screen changes ---------- */
 
-/* A tap during a screen change lands on the new screen instead of being swallowed. */
-::view-transition {
-  pointer-events: none;
-}
-
+/* A tap during the quarter-second screen change does nothing: the new screen has not been seen yet. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 260ms;

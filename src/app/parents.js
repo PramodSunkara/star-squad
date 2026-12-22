@@ -4,6 +4,7 @@ import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
 import { ROUTINES, STARS_MAX, repeatText, starsFor, setStars, isDone } from './model.js';
 import { picOf } from './home.js';
+import * as sound from './sound.js';
 import { checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
 
@@ -25,6 +26,35 @@ export function buildGate(ctx) {
       pad.el,
     ),
   );
+}
+
+// One switch for every sound and the voice, for quiet times. It is saved, so it stays off until a parent turns it on.
+function soundSwitch(ctx) {
+  const { settings } = ctx.state;
+  const label = () => (settings.muted ? 'Sound off' : 'Sound on');
+  const text = h('span', { text: label() });
+  const button = h(
+    'button',
+    {
+      type: 'button',
+      class: `check sound press${settings.muted ? ' off' : ''}`,
+      'aria-pressed': String(!settings.muted),
+      'aria-label': 'Sound',
+      art: UI.speaker,
+      onclick: () => {
+        settings.muted = !settings.muted;
+        sound.setQuiet(settings.muted);
+        ctx.save();
+        text.textContent = label();
+        button.classList.toggle('off', settings.muted);
+        button.setAttribute('aria-pressed', String(!settings.muted));
+        if (!settings.muted) sound.play('tap');
+        ctx.note(label());
+      },
+    },
+    text,
+  );
+  return button;
 }
 
 export function buildParents(ctx) {
@@ -127,6 +157,7 @@ export function buildParents(ctx) {
       h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }),
       h('h1', { text: 'Parents' }),
       h('span', { class: 'ver', text: `Version ${ctx.version}` }),
+      soundSwitch(ctx),
       h('button', {
         type: 'button',
         class: 'check press',

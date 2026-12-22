@@ -67,6 +67,7 @@ export function freshState() {
       rolloverHour: 4,
       teamBonus: 2, // stars each boy gets when both finish their day
       voice: { name: null, rate: 1.1, pitch: 1.2 }, // read aloud; null is the iPad's own choice of voice
+      muted: false, // the parents' Sound switch: true means no sounds and no voice
     },
     active: 'big',
     kids: {
@@ -653,5 +654,6 @@ export function cleanSettings(raw = {}) {
       rate: VOICE_RATES.includes(voice.rate) ? voice.rate : base.voice.rate,
       pitch: [1, 1.2].includes(voice.pitch) ? voice.pitch : base.voice.pitch,
     },
+    muted: raw.muted === true,
   };
 }
