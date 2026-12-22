@@ -37,7 +37,7 @@ let undoTimer;
 const shown = {}; // the star count on screen, which trails the real one while a star is flying
 let cheer = null; // the cheer on screen now: { el, back, item }
 let held = false; // "Did you finish?" is open: cheers wait behind it
-let waits = []; // spots where a tap does nothing for now: { x, y, box, until }; x == null means anywhere on the screen
+let waits = []; // places where a tap does nothing for now: { x, y, box, any, until }; `any` means anywhere on the screen
 
 const CALM_MS = 650;
 const NEAR = 80; // px: a tap this close to an earlier one is the same run of taps
@@ -56,16 +56,17 @@ function tooSoon(e) {
   const now = performance.now();
   const at = placeOf(e);
   waits = waits.filter((wait) => wait.until > now);
-  const near = waits.filter((wait) => wait.x == null || !at || Math.hypot(at.x - wait.x, at.y - wait.y) <= NEAR || inBox(at, wait.box));
+  const near = waits.filter((wait) => wait.any || !at || (wait.x != null && Math.hypot(at.x - wait.x, at.y - wait.y) <= NEAR) || inBox(at, wait.box));
   for (const wait of near) wait.until = now + CALM_MS;
   return near.length > 0;
 }
 
-// `place`: the place that waits, when it is more than the tapped button (a whole card that was picked).
-export function startWait(e, place = null) {
-  const at = placeOf(e);
+// `place`: the place that waits, when it is more than the tapped button (the list, after a card was picked).
+// `only`: nothing but that place waits, not the spot of the finger (a drag can end anywhere).
+export function startWait(e, place = null, only = false) {
+  const at = only ? null : placeOf(e);
   const box = place ?? (at ? (e.target?.closest?.('button')?.getBoundingClientRect() ?? null) : null);
-  waits.push({ x: at?.x ?? null, y: at?.y ?? null, box, until: performance.now() + CALM_MS });
+  waits.push({ x: at?.x ?? null, y: at?.y ?? null, box, any: !at && !box, until: performance.now() + CALM_MS });
 }
 
 // Every press near a waiting spot keeps it waiting, also one that lands on nothing because the old card is
@@ -426,8 +427,13 @@ export function buildHome() {
   return h('main', { id: 'main', class: 'home' }, now, later);
 }
 
+// The list of small cards stays where the boy scrolled it: drawn afresh at the top, other cards would stand
+// under his finger after every tick.
 function renderMain() {
+  const top = $('main').querySelector('.later')?.scrollTop ?? 0;
   $('main').replaceWith(buildHome());
+  const later = $('main').querySelector('.later');
+  if (later && top) later.scrollTop = top;
   placeRider(true);
 }
 
@@ -449,6 +455,9 @@ function makeSwipeable(wrap, card, task, isNext) {
 
   card.addEventListener('pointerdown', (e) => {
     if (busy || e.target.closest('button')) return;
+    // A touch that starts in a waiting place starts nothing, a swipe included: the card under the finger has
+    // only just arrived there.
+    if (tooSoon(e)) return;
     pointer = e.pointerId;
     startX = lastX = e.clientX;
     startY = e.clientY;
@@ -521,7 +530,7 @@ function makeSwipeable(wrap, card, task, isNext) {
       if (kid().readAloud) sayTask(task);
       const place = (wrap.closest('.later') ?? wrap).getBoundingClientRect();
       pickCard(task);
-      startWait(e, place);
+      startWait(e, place, true); // the finger may have lifted over the big card: its buttons work at once
     } else {
       gsap.to(card, { x: 0, rotation: 0, duration: 0.55, ease: 'back.out(1.7)' });
       gsap.to(under, { opacity: 0, duration: 0.2 });
