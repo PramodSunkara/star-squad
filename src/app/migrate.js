@@ -37,6 +37,16 @@ const MIGRATIONS = {
     // Days already in the done log count towards the streaks.
     for (const day of Object.keys(state.done).sort()) syncDay(state, day);
   },
+  // Version 5 added "Not today" days and a place in its routine for each task, the times the family was away,
+  // and the day of the last backup.
+  4: (state) => {
+    for (const task of state.tasks) {
+      task.off = [];
+      task.order = Number(task.id.slice(1));
+    }
+    state.away = [];
+    state.lastBackup = null;
+  },
 };
 
 export function migrate(state) {

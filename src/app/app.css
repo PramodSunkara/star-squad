@@ -203,6 +203,7 @@ body.update-ready #main {
   font-weight: 700;
   color: var(--ink-soft);
   text-align: center;
+  text-wrap: balance; /* two lines of about the same length, not one word left over */
 }
 
 .field {
@@ -639,6 +640,22 @@ body.update-ready #main {
   background: var(--soft);
 }
 
+/* A routine's name above its tasks. */
+.rows li.grp {
+  gap: 8px;
+  padding: 6px 8px 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.rows li.grp svg {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
 .rows .pic {
   flex: none;
   width: 56px;
@@ -1054,6 +1071,58 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
   flex: none;
 }
 
+/* Everything done and nothing left to add: a picture fills the free half, above the Done line. */
+.later > .rest {
+  flex: 1 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 8px 0;
+}
+
+/* Side by side with the "All done!" card: the same size, on the same line. That card sits under the routine
+   line (60px and a 12px gap); this one sits above the Done line (72px and a 16px gap). */
+@media (orientation: landscape) {
+  .later > .rest {
+    padding: calc(60px + 12px + 72px + 16px) 0 0;
+  }
+}
+
+.restcard {
+  box-sizing: border-box;
+  width: calc(min(36vmin, 220px) + 144px);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 36px 0 40px;
+  border-radius: var(--r-card);
+  background: var(--card);
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--ink) 10%, transparent),
+    0 16px 30px -14px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+.restcard p {
+  margin: 0;
+  font-size: 30px;
+  line-height: 52px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.restcard .prize {
+  width: min(36vmin, 220px);
+  height: min(36vmin, 220px);
+}
+
+.restcard .prize svg {
+  width: 68%;
+  height: 68%;
+}
+
+.bob svg {
+  animation: buddy-jump 900ms ease-in-out infinite alternate;
+}
+
 /* Add a routine: one tap adds the whole set. */
 .sets,
 .ideas {
@@ -1437,6 +1506,11 @@ button.score {
   height: 56px;
 }
 
+/* A bonus from a parent: "+1" is wider than a level number. */
+.prize.medal.bonus span {
+  font-size: 50px;
+}
+
 /* A big star with the level number on it. */
 .prize.medal {
   position: relative;
@@ -1798,7 +1872,8 @@ button.score {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .buddy svg {
+  .buddy svg,
+  .bob svg {
     animation: none !important;
   }
 }

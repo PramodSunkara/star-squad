@@ -108,19 +108,16 @@ note.addEventListener('input', () => {
   }, 300);
 });
 
-/* ---------- warning chime candidates ---------- */
+/* ---------- warning chime ---------- */
 
-for (const [id, file] of [
-  ['chime-1', 'chime-sample.wav'],
-  ['chime-2', 'chime-airplane.wav'],
-]) {
+for (const [id, file] of [['chime-1', 'chime-sample.wav']]) {
   const clip = new Audio(`${import.meta.env.BASE_URL}sounds/${file}`);
   clip.preload = 'auto';
   $(id).addEventListener('click', async () => {
     try {
       clip.currentTime = 0;
       await clip.play();
-      say('chime-status', `Playing ${id.replace('-', ' ')}`);
+      say('chime-status', 'Playing the chime');
     } catch (e) {
       say('chime-status', `Could not play. ${errText(e)}`);
     }

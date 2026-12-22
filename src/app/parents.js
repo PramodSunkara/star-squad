@@ -1,7 +1,8 @@
 // The parent area behind the PIN, in four pages:
-// Tasks (each boy's tasks, with Add and Edit), Today (what was marked done, with Send back),
+// Tasks (each boy's tasks, with Add and Edit), Today (what was marked done, with Send back; what is still
+// to do, with Not today; a bonus star),
 // Week (what was skipped most) and Settings (in settings.js).
-import { UI, EMBLEMS } from '../ui/art.js';
+import { UI, EMBLEMS, ROUTINE_ICONS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
 import {
   ROUTINES,
@@ -12,6 +13,13 @@ import {
   setStars,
   isDone,
   tasksFor,
+  allTasksOf,
+  pendingFor,
+  offFor,
+  skipToday,
+  putBack,
+  giveBonus,
+  isAway,
   doneToday,
   sendBack,
   weekReport,
@@ -31,7 +39,7 @@ const PAGES = [
 ];
 const HINTS = {
   tasks: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, add a photo or delete.',
-  today: 'Send back puts a task on his list again. He keeps its stars.',
+  today: 'Send back: he does it again and keeps its stars. Not today: off his list for one day, days in a row kept.',
   week: 'The seven days before today. Only tasks that repeat are counted.',
   settings: 'Changes are saved as you make them.',
 };
@@ -82,11 +90,64 @@ export function buildParents(ctx) {
       ...Object.entries(state.kids).map(([id, who]) => {
         const done = doneToday(state, id, today);
         const all = tasksFor(state, id, today).length;
+        const left = pendingFor(state, id, today);
+        const off = offFor(state, id, today);
         const { level } = levelOf(who.stars, state.settings);
+        // A row of what is still to do, or of what a parent took off today's list.
+        const todo = (task, isOff) =>
+          h(
+            'li',
+            {},
+            picOf(task),
+            h(
+              'span',
+              { class: 'words' },
+              h('span', { class: 'name', text: task.name }),
+              h('span', { class: 'sub', text: isOff ? 'Not today' : `${ROUTINES.find((r) => r.id === task.routine).label}${task.must ? '' : ' · Optional'}` }),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'sendback press',
+                art: isOff ? UI.redo : UI.off,
+                'aria-label': isOff ? `Put ${task.name} back on today's list` : `Not today: ${task.name}`,
+                onclick: (e) => {
+                  if (!(isOff ? putBack(state, task, today) : skipToday(state, task, today))) return;
+                  startWait(e); // the next row slides under the finger: a second tap there does nothing
+                  ctx.save();
+                  ctx.note(isOff ? `Back on ${who.name}’s list` : `Off ${who.name}’s list for today`);
+                  repaint();
+                },
+              },
+              isOff ? 'Put back' : 'Not today',
+            ),
+          );
         return h(
           'section',
           { class: 'box' },
-          kidHead(id, who),
+          kidHead(
+            id,
+            who,
+            // A star for kindness or help, on top of his tasks. He is told on his own screen.
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'check press',
+                art: UI.plus,
+                'aria-label': `Give ${who.name} a bonus star`,
+                onclick: (e) => {
+                  giveBonus(state, id, today);
+                  startWait(e);
+                  ctx.save();
+                  ctx.note(`Bonus star for ${who.name}`);
+                  repaint();
+                },
+              },
+              '1 star',
+            ),
+          ),
           h('p', {
             class: 'totals',
             text: `Level ${level} · ${plural(starsToNext(who.stars, state.settings), 'star')} to Level ${level + 1} · ${who.stickers.length} of ${STICKER_COUNT} stickers`,
@@ -114,7 +175,7 @@ export function buildParents(ctx) {
                           startWait(e); // the next row slides under the finger: a second tap there does nothing
                           ctx.save();
                           ctx.note(`Sent back to ${who.name}`);
-                          paintToday();
+                          repaint();
                         },
                       },
                       'Send back',
@@ -125,9 +186,17 @@ export function buildParents(ctx) {
             : all
               ? h('p', { class: 'none', text: 'Nothing marked done yet' })
               : null,
+          left.length || off.length ? h('h3', { text: 'Still to do' }) : null,
+          left.length || off.length ? h('ul', { class: 'rows' }, ...left.map((task) => todo(task, false)), ...off.map((task) => todo(task, true))) : null,
         );
       }),
     );
+  }
+  // The page again, where it was scrolled to.
+  function repaint() {
+    const top = cols.scrollTop;
+    paintToday();
+    cols.scrollTop = top;
   }
 
   // Week: for each repeating task, how many of the last seven days it was skipped. Most skipped first.
@@ -167,9 +236,8 @@ export function buildParents(ctx) {
   function paint() {
     cols.replaceChildren(
       ...Object.entries(state.kids).map(([id, who]) => {
-        // In the order of the day, as on the boy's own screen; inside a routine, in the order they were added.
-        const rank = (task) => ROUTINES.findIndex((routine) => routine.id === task.routine);
-        const tasks = state.tasks.filter((task) => task.kid === id).sort((a, b) => rank(a) - rank(b));
+        // In the order of the day, as on the boy's own screen, under a heading for each routine.
+        const tasks = allTasksOf(state, id);
         return h(
           'section',
           { class: 'box' },
@@ -189,10 +257,12 @@ export function buildParents(ctx) {
             ? h(
                 'ul',
                 { class: 'rows' },
-                ...tasks.map((task) => {
+                ...tasks.flatMap((task, i) => {
                   const worth = starsFor(state, task);
                   const worthLabel = (n) => `${task.name} earns ${n} ${n === 1 ? 'star' : 'stars'}. Tap to change.`;
-                  return h(
+                  const routine = ROUTINES.find((r) => r.id === task.routine);
+                  const head = i === 0 || tasks[i - 1].routine !== task.routine ? h('li', { class: 'grp', art: ROUTINE_ICONS[routine.id] }, routine.label) : null;
+                  const row = h(
                     'li',
                     {},
                     picOf(task),
@@ -202,7 +272,7 @@ export function buildParents(ctx) {
                       h('span', { class: 'name', text: task.name }),
                       h('span', {
                         class: 'sub',
-                        text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}${task.minutes ? ` · ${task.minutes} min` : ''}${task.must ? '' : ' · Optional'}${task.repeat === 'once' && isDone(state, task, today) ? ' · Done' : ''}`,
+                        text: `${repeatText(task)}${task.minutes ? ` · ${task.minutes} min` : ''}${task.must ? '' : ' · Optional'}${task.repeat === 'once' && isDone(state, task, today) ? ' · Done' : ''}`,
                       }),
                     ),
                     // How many stars this task earns. Each tap adds one; after the most it starts again at 1.
@@ -233,6 +303,7 @@ export function buildParents(ctx) {
                       onclick: () => leaveFor(() => (ctx.edit = task.id)),
                     }),
                   );
+                  return head ? [head, row] : [row];
                 }),
               )
             : h('p', { class: 'none', text: 'No tasks yet' }),
@@ -249,7 +320,7 @@ export function buildParents(ctx) {
     tabs.replaceChildren(
       ...PAGES.map(([id, label]) => h('button', { type: 'button', class: 'tab press', 'aria-pressed': String(id === page), text: label, onclick: () => id !== ctx.parentPage && show(id) })),
     );
-    hint.textContent = HINTS[page];
+    hint.textContent = `${page === 'today' && isAway(state) ? '“We are away” is on. ' : ''}${HINTS[page]}`;
     if (page === 'today') paintToday();
     else if (page === 'week') paintWeek();
     else if (page === 'settings') {

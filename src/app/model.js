@@ -1,7 +1,7 @@
 // The rules of the app as plain functions: no screen, no storage.
 // Names typed on the iPad live only in the saved data on that iPad, never in this code.
 
-export const SCHEMA = 4;
+export const SCHEMA = 5;
 
 export const ROUTINES = [
   { id: 'morning', label: 'Morning' },
@@ -19,6 +19,10 @@ export const EXTEND_STEPS = [1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60]; // any othe
 export const MONTHS_AHEAD = 3; // how far ahead a one-day task can be planned
 export const STARS_MAX = 5; // the most stars a parent can give one task
 export const WARN_MS = 60_000; // the warning chime plays this long before the end
+export const BONUS_MIN_MS = 60_000; // the on-time bonus needs the timer to have run this long
+export const AWAY_MAX = 50; // the most "We are away" times kept
+// Who may add tasks and routines from his own screen. The little brother asks a parent.
+export const MAY_ADD = { big: true, little: false };
 export const THEMES = ['space', 'cars', 'dinos', 'animals'];
 export const THEME_LABELS = { space: 'Space', cars: 'Cars', dinos: 'Dinosaurs', animals: 'Animals' };
 export const KEEP_DAYS = 60; // the done log keeps this many days
@@ -82,6 +86,8 @@ export function freshState() {
     team: {}, // day -> { stars, seen }: the bonus for both finishing, and who has been shown it
     picked: { big: null, little: null }, // the task a child chose to do next: { taskId, day }
     cheers: { big: [], little: [] }, // child -> news not shown to him yet: { kind, id | stars | level, day, from }
+    away: [], // the times the family was away: { from, to } days, `to` null while they still are, oldest first
+    lastBackup: null, // the day a backup file was last made on this iPad
     nextId: 1,
   };
 }
@@ -136,6 +142,11 @@ export function isDay(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && keyOf(dateOf(value)) === value;
 }
 
+// Whole days from one day to a later one.
+export function daysBetween(from, to) {
+  return Math.round((dateOf(to) - dateOf(from)) / 86_400_000);
+}
+
 // A day typed or picked for a one-day task: a real day from today to the last plan day, or null.
 export function planDay(value, today) {
   if (!isDay(value)) return null;
@@ -147,6 +158,9 @@ export function planDay(value, today) {
 export function cleanText(text, max) {
   return String(text).replace(/\s+/g, ' ').trim().slice(0, max);
 }
+
+// Are these two names the same to the eye? Capital letters do not make a different name.
+export const sameName = (a, b) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
 export function addTask(state, kidId, fields, day) {
   const task = {
@@ -166,6 +180,8 @@ export function addTask(state, kidId, fields, day) {
     voice: false,
     created: day,
     doneDay: null, // for a one-off task: the day it was finished
+    off: [], // days a parent took it off the list ("Not today")
+    order: state.nextId, // its place among the tasks of its routine; a parent can move it
   };
   state.nextId += 1;
   state.tasks.push(task);
@@ -186,6 +202,7 @@ export function removeTask(state, taskId, day) {
 
 // Is this task on the list for that day?
 export function isForDay(task, day) {
+  if (task.off?.includes(day)) return false; // a parent said "Not today"
   if (task.repeat === 'once') {
     if (task.from && day < task.from) return false; // planned for a later day
     return task.doneDay == null || task.doneDay === day; // unfinished ones carry over
@@ -203,12 +220,61 @@ export function isDone(state, task, day) {
   return Boolean(entry && !entry.redo); // `redo`: a parent sent it back
 }
 
-// That day's tasks for one child, in routine order, then in the order they were added.
+const rank = (task) => ROUTINES.findIndex((routine) => routine.id === task.routine);
+const placeOf = (task) => task.order ?? Number(task.id.slice(1));
+// The order of the day: by routine, then as a parent placed them (at first, the order they were added).
+export const inOrder = (a, b) => rank(a) - rank(b) || placeOf(a) - placeOf(b) || Number(a.id.slice(1)) - Number(b.id.slice(1));
+
+// That day's tasks for one child, in the order of the day.
 export function tasksFor(state, kidId, day) {
-  const rank = (task) => ROUTINES.findIndex((routine) => routine.id === task.routine);
-  return state.tasks
-    .filter((task) => task.kid === kidId && isForDay(task, day))
-    .sort((a, b) => rank(a) - rank(b) || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  return state.tasks.filter((task) => task.kid === kidId && isForDay(task, day)).sort(inOrder);
+}
+
+// All of one child's tasks, whatever their day, in the order of the day.
+export function allTasksOf(state, kidId) {
+  return state.tasks.filter((task) => task.kid === kidId).sort(inOrder);
+}
+
+// A task's place among the tasks of its routine: { at, of }, counted from 0.
+export function placeIn(state, task) {
+  const group = allTasksOf(state, task.kid).filter((item) => item.routine === task.routine);
+  return { at: group.indexOf(task), of: group.length };
+}
+
+// A parent moves a task one place up (-1) or down (1) inside its routine. Answers whether it moved.
+export function moveTask(state, task, by) {
+  const group = allTasksOf(state, task.kid).filter((item) => item.routine === task.routine);
+  const at = group.indexOf(task);
+  const to = at + by;
+  if (at < 0 || to < 0 || to >= group.length) return false;
+  group.splice(to, 0, ...group.splice(at, 1));
+  group.forEach((item, i) => (item.order = i + 1));
+  return true;
+}
+
+// "Not today": a parent takes an unfinished task off today's list. That day then counts neither for nor
+// against its routine's days in a row. Taking away a boy's last unfinished task can finish the day for both.
+export function skipToday(state, task, day) {
+  if (!isForDay(task, day) || isDone(state, task, day)) return false;
+  task.off = [...(task.off ?? []), day].sort().slice(-STREAK_DAYS);
+  if (state.timers[task.kid]?.taskId === task.id) state.timers[task.kid] = null;
+  if (state.picked[task.kid]?.taskId === task.id) state.picked[task.kid] = null;
+  syncDay(state, day);
+  giveTeam(state, day, []);
+  return true;
+}
+
+// The parent puts it back on that day's list.
+export function putBack(state, task, day) {
+  if (!task.off?.includes(day)) return false;
+  task.off = task.off.filter((off) => off !== day);
+  syncDay(state, day);
+  return true;
+}
+
+// The tasks a parent took off that day's list, in the order of the day.
+export function offFor(state, kidId, day) {
+  return allTasksOf(state, kidId).filter((task) => task.off?.includes(day));
 }
 
 // The tasks still to do that day, in the order they are done: the one the child picked first, then the rest.
@@ -280,7 +346,11 @@ export function editTask(state, task, fields, day) {
   const minutesBefore = task.minutes;
   task.name = cleanText(fields.name, TASK_NAME_MAX) || task.name;
   task.icon = fields.icon;
-  task.routine = fields.routine;
+  if (fields.routine !== task.routine) {
+    task.routine = fields.routine;
+    // In another routine it goes last.
+    task.order = Math.max(0, ...state.tasks.filter((item) => item !== task && item.kid === task.kid && item.routine === task.routine).map(placeOf)) + 1;
+  }
   task.repeat = fields.repeat;
   task.days = fields.repeat === 'days' ? [...fields.days].sort() : [];
   task.from = fields.repeat === 'once' && fields.from > day ? fields.from : null;
@@ -351,8 +421,10 @@ export function timerPart(timer, now) {
   return Math.min(1, Math.max(0, 1 - (timer.endsAt - now) / timer.total));
 }
 
+// Done before the time is up, and not at once: the timer has to have run for a minute, so Start then Done
+// earns no bonus.
 export function isOnTime(timer, now) {
-  return Boolean(timer) && !timer.late && !timer.ended && now < timer.endsAt;
+  return Boolean(timer) && !timer.late && !timer.ended && now < timer.endsAt && now - (timer.endsAt - timer.total) >= BONUS_MIN_MS;
 }
 
 // Drops timers that no longer make sense: from an earlier day, or for a task that is gone or finished.
@@ -426,22 +498,39 @@ export function syncDay(state, day) {
   }
 }
 
+// Was this repeating task due that day? Not on a day a parent took it off the list.
+const wasDue = (task, day) => task.created <= day && (task.repeat === 'daily' || task.days.includes(weekdayOf(day))) && !task.off?.includes(day);
+
 // Was this routine on the list that day? Judged by the repeating tasks as they are now.
 function wasPlanned(state, kidId, routine, day) {
-  return state.tasks.some(
-    (task) =>
-      task.kid === kidId &&
-      task.routine === routine &&
-      task.repeat !== 'once' &&
-      task.created <= day &&
-      (task.repeat === 'daily' || task.days.includes(weekdayOf(day))),
-  );
+  return state.tasks.some((task) => task.kid === kidId && task.routine === routine && task.repeat !== 'once' && wasDue(task, day));
+}
+
+/* ---------- "We are away" ---------- */
+
+// Is the family away now?
+export const isAway = (state) => state.away?.at(-1)?.to === null;
+
+// Was the family away that day? The first and the last day both count.
+export function wasAway(state, day) {
+  return (state.away ?? []).some((time) => day >= time.from && (time.to === null || day <= time.to));
+}
+
+// A parent turns "We are away" on or off. While it is on, a day without a finished routine does not break
+// its days in a row; a day it was finished still counts.
+export function setAway(state, on, day) {
+  const list = (state.away ??= []);
+  const open = isAway(state) ? list.at(-1) : null;
+  if (on && !open) list.push({ from: day, to: null });
+  if (!on && open) open.to = day < open.from ? open.from : day;
+  if (list.length > AWAY_MAX) list.splice(0, list.length - AWAY_MAX);
 }
 
 const weekOf = (day) => dayPlus(day, -((weekdayOf(day) + 6) % 7)); // the Monday of that week
 
-// Days in a row this routine was finished. Days it was not on the list do not count either way,
-// today is not a miss until it is over, and one missed day in each week (Monday to Sunday) is forgiven.
+// Days in a row this routine was finished. Days it was not on the list and days the family was away do not
+// count either way, today is not a miss until it is over, and one missed day in each week (Monday to Sunday)
+// is forgiven.
 export function streakOf(state, kidId, routine, today) {
   const days = state.streaks[kidId]?.[routine] ?? [];
   if (!days.length) return 0;
@@ -453,7 +542,7 @@ export function streakOf(state, kidId, routine, today) {
       count += 1;
       continue;
     }
-    if (day === today || !wasPlanned(state, kidId, routine, day)) continue;
+    if (day === today || wasAway(state, day) || !wasPlanned(state, kidId, routine, day)) continue;
     const week = weekOf(day);
     if (forgiven.has(week)) break;
     forgiven.add(week);
@@ -540,6 +629,16 @@ export function undoFinish(state, task, day, out) {
   syncDay(state, day);
 }
 
+// A parent gives one bonus star. He is told on his own screen: the cheers waiting for him hold one bonus
+// sheet for the day, which counts up.
+export function giveBonus(state, kidId, day) {
+  state.kids[kidId].stars += 1;
+  const list = ((state.cheers ??= {})[kidId] ??= []);
+  const waiting = list.find((item) => item.kind === 'bonus' && item.day === day);
+  if (waiting) waiting.stars += 1;
+  else list.push({ kind: 'bonus', stars: 1, day });
+}
+
 // The team bonuses this child has not been told about yet (his brother finished last), oldest first:
 // [{ day, stars }]. Usually none or one; it can be yesterday's when he next opens his screen in the morning.
 // Marks them as told.
@@ -597,7 +696,7 @@ export function weekReport(state, kidId, today) {
   return state.tasks
     .filter((task) => task.kid === kidId && task.repeat !== 'once')
     .map((task) => {
-      const due = days.filter((day) => day >= task.created && (task.repeat === 'daily' || task.days.includes(weekdayOf(day))));
+      const due = days.filter((day) => wasDue(task, day) && !wasAway(state, day));
       const missed = due.filter((day) => {
         const entry = state.done[day]?.[task.id];
         return !entry || entry.redo;

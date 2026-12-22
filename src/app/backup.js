@@ -9,6 +9,7 @@ import {
   TIMER_CHOICES,
   STARS_MAX,
   STREAK_DAYS,
+  AWAY_MAX,
   STICKER_IDS,
   CHALLENGES,
   freshState,
@@ -93,6 +94,8 @@ function cleanTask(raw, kidIds, ids) {
     voice: false,
     created: isDay(raw.created) ? raw.created : '2000-01-01',
     doneDay: repeat === 'once' && isDay(raw.doneDay) ? raw.doneDay : null,
+    off: Array.isArray(raw.off) ? [...new Set(raw.off.filter(isDay))].sort().slice(-STREAK_DAYS) : [],
+    order: whole(raw.order, 1, 2_000_000_000, Number(raw.id.slice(1))),
   };
 }
 
@@ -152,6 +155,13 @@ function cleanState(raw) {
     }
     return out;
   });
+  // The times away, oldest first, none inside another; only the last may still be open.
+  const times = (Array.isArray(raw.away) ? raw.away : [])
+    .filter((time) => isObject(time) && isDay(time.from) && (time.to === null || (isDay(time.to) && time.to >= time.from)))
+    .map((time) => ({ from: time.from, to: time.to }))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
+    .slice(-AWAY_MAX);
+  state.away = times.filter((time, i) => time.to !== null || i === times.length - 1);
   state.team = cleanDays(raw.team, (team) =>
     isObject(team) ? { stars: whole(team.stars, 0, 5, 0), seen: Array.isArray(team.seen) ? kidIds.filter((id) => team.seen.includes(id)) : [] } : null,
   );

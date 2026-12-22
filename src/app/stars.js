@@ -1,8 +1,55 @@
 // My stars: a boy's own page. His level, his days in a row, the team goal, his sticker book and his theme.
 import { UI, ROUTINE_ICONS, EMBLEMS, STICKERS } from '../ui/art.js';
-import { h } from '../ui/dom.js';
+import { $, h, guardSheet, shield } from '../ui/dom.js';
 import * as sound from './sound.js';
+import * as speech from './speech.js';
 import { THEMES, THEME_LABELS, STICKER_IDS, levelOf, starsToNext, streaksFor, dayDone, tasksFor } from './model.js';
+
+let peek = null; // the sticker shown big: { el, back }
+
+// Called when the screen changes: a sticker left open goes with it.
+export function leave() {
+  if (!peek) return;
+  peek.el.remove();
+  peek.back.remove();
+  peek = null;
+}
+
+const NAMES = { racer: 'racing car', rex: 'T. rex', bronto: 'long-neck dinosaur' };
+const stickerName = (sticker) => NAMES[sticker] ?? sticker;
+const capital = (text) => text[0].toUpperCase() + text.slice(1);
+
+// A sticker he owns, big, with its name. For a boy who cannot read yet, the name is said too.
+function showSticker(ctx, who, sticker) {
+  if (peek) return;
+  const name = capital(stickerName(sticker));
+  const say = () => who.readAloud && !sound.isQuiet() && speech.say(`${name}!`, ctx.state.settings.voice);
+  const close = () => {
+    if (!peek) return;
+    const { el, back } = peek;
+    peek = null;
+    speech.hush();
+    el.classList.remove('open');
+    back.classList.remove('open');
+    setTimeout(() => el.remove(), 450);
+    shield(back);
+  };
+  const back = h('div', { class: 'sheet-back', onclick: close });
+  const el = h(
+    'div',
+    { class: 'sheet cheer', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name} sticker` },
+    h('h2', { text: name }),
+    h('div', { class: 'prize sticker', art: STICKERS[sticker], onclick: say }),
+    h('button', { type: 'button', class: 'done-btn press', art: UI.check, onclick: close }, 'OK'),
+  );
+  $('app').append(back, el);
+  guardSheet(el, back);
+  el.getBoundingClientRect(); // so it slides up from below instead of just appearing
+  back.classList.add('open');
+  el.classList.add('open');
+  peek = { el, back };
+  say();
+}
 
 export function buildStars(ctx) {
   const { state, today } = ctx;
@@ -25,7 +72,6 @@ export function buildStars(ctx) {
   const teamDone = Boolean(state.team[today]); // won today; it stays won if a task is added afterwards
   // The goal needs both boys to have something to do today.
   const teamOpen = Object.keys(state.kids).every((kidId) => tasksFor(state, kidId, today).length > 0);
-  const stickerName = (sticker) => ({ racer: 'racing car', rex: 'T. rex', bronto: 'long-neck dinosaur' })[sticker] ?? sticker;
 
   return h(
     'main',
@@ -138,7 +184,7 @@ export function buildStars(ctx) {
           { class: 'book' },
           ...all.map((sticker) =>
             owned.has(sticker)
-              ? h('span', { class: 'slot', role: 'img', 'aria-label': `${stickerName(sticker)} sticker`, art: STICKERS[sticker] })
+              ? h('button', { type: 'button', class: 'slot press', 'aria-label': `${stickerName(sticker)} sticker`, art: STICKERS[sticker], onclick: () => showSticker(ctx, who, sticker) })
               : h('span', { class: 'slot empty', role: 'img', 'aria-label': 'A sticker to find', text: '?' }),
           ),
         ),

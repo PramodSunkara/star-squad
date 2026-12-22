@@ -13,7 +13,7 @@ import * as home from './app/home.js';
 import * as timer from './app/timer.js';
 import { buildSetup } from './app/setup.js';
 import { buildAdd } from './app/add.js';
-import { buildStars } from './app/stars.js';
+import { buildStars, leave as leaveStars } from './app/stars.js';
 import { buildGate, buildParents } from './app/parents.js';
 import { buildNewPin } from './app/settings.js';
 
@@ -52,6 +52,7 @@ const ctx = {
   note,
   startTimer: (task) => timer.start(task),
   finished,
+  timerStopped,
 };
 
 const SCREENS = {
@@ -89,6 +90,7 @@ const homeFor = () => (ctx.state.timers[ctx.state.active] ? 'timer' : 'home');
 // `prepare` runs after the old screen is cleared and before the new one is drawn.
 async function go(next, prepare) {
   home.reset();
+  leaveStars();
   speech.hush();
   sound.setQuiet(ctx.state.settings.muted);
   media.stopVoice();
@@ -119,6 +121,13 @@ async function finished(task, out, day) {
   if (screen === 'stars') go('stars'); // My stars shows the new numbers
   if (screen === 'parents') ctx.repaintParents?.();
   note(out.earned ? `${who.name}: ${out.earned} ${out.earned === 1 ? 'star' : 'stars'}` : `${who.name}: done`);
+}
+
+// A boy's timer was stopped from "Did you finish?" with no star: his timer screen gives way to his list,
+// and anywhere else the clock beside his name goes.
+function timerStopped(kidId) {
+  if (ctx.state.active === kidId && screen === 'timer') go('home');
+  else if (screen === 'home' || screen === 'timer') home.renderTop();
 }
 
 function note(text) {

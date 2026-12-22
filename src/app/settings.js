@@ -2,8 +2,25 @@
 // the voice, the Sound switch, the PIN, Back up and Restore.
 import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, celebratedAfter, cleanSettings, cleanText, dayKey, dayText, levelOf } from './model.js';
-import { makeBackup, readBackup, BACKUP_MAX_BYTES } from './backup.js';
+import {
+  NAME_MAX,
+  STARS_MAX,
+  THEMES,
+  THEME_LABELS,
+  VOICE_RATES,
+  LEVELS,
+  celebratedAfter,
+  cleanSettings,
+  cleanText,
+  sameName,
+  dayText,
+  daysBetween,
+  levelOf,
+  isAway,
+  setAway,
+} from './model.js';
+import { makeBackup } from './backup.js';
+import { chooseBackup, describeBackup, applyBackup } from './restore.js';
 import { makePin, checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
 import * as media from './media.js';
@@ -43,6 +60,30 @@ export function buildSettings(ctx, redraw, leave) {
     }
     paint();
     return row(label, h('div', { class: 'step', role: 'group', 'aria-label': label }, less, text, more));
+  }
+
+  // "We are away": on a trip or a sick day, a day without a finished routine does not end its days in a row.
+  function awayRow() {
+    const text = () => (isAway(state) ? `Away since ${dayText(state.away.at(-1).from)}. Days in a row are kept.` : 'On a trip or a sick day: days in a row are kept.');
+    const fine = h('p', { class: 'fine2', text: text() });
+    const button = h(
+      'button',
+      {
+        type: 'button',
+        class: 'opt press',
+        'aria-pressed': String(isAway(state)),
+        'aria-label': 'We are away',
+        onclick: () => {
+          setAway(state, !isAway(state), ctx.today);
+          button.setAttribute('aria-pressed', String(isAway(state)));
+          button.textContent = isAway(state) ? 'On' : 'Off';
+          fine.textContent = text();
+          saved();
+        },
+      },
+      isAway(state) ? 'On' : 'Off',
+    );
+    return h('div', { class: 'away' }, row('We are away', button), fine);
   }
 
   /* ---------- stars and levels ---------- */
@@ -93,6 +134,7 @@ export function buildSettings(ctx, redraw, leave) {
     stepper('A task earns', 'starsPerTask', 1, STARS_MAX, 'star'),
     stepper('Beating the timer adds', 'onTimeBonus', 0, 3, 'star'),
     stepper('Team bonus, each', 'teamBonus', 0, 5, 'star'),
+    awayRow(),
     h('h3', { text: 'Stars needed for each level' }),
     levels,
   );
@@ -114,7 +156,9 @@ export function buildSettings(ctx, redraw, leave) {
         onkeydown: (e) => e.key === 'Enter' && name.blur(),
         onchange: () => {
           const next = cleanText(name.value, NAME_MAX);
-          if (next && next !== who.name) {
+          const brother = Object.entries(state.kids).find(([other]) => other !== id)[1];
+          if (next && sameName(next, brother.name)) ctx.note('The two names must be different');
+          else if (next && next !== who.name) {
             who.name = next;
             aloud.setAttribute('aria-label', `Read tasks aloud for ${who.name}`);
             themes.setAttribute('aria-label', `${who.name}: theme`);
@@ -250,21 +294,13 @@ export function buildSettings(ctx, redraw, leave) {
   function paintTools(found) {
     if (found) {
       // A checked backup waits here until the parent says yes.
-      const { state: next, savedAt } = found;
-      // The day and time on this iPad's clock, so two backups of one day can be told apart.
-      const at = new Date(savedAt);
-      const year = Number.isNaN(at.getTime()) || at.getFullYear() === new Date().getFullYear() ? '' : ` ${at.getFullYear()}`; // only for another year
-      const when = Number.isNaN(at.getTime()) ? '' : `Saved ${dayText(dayKey(at, 0))}${year}, ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · `;
-      const names = Object.values(next.kids)
-        .map((who) => `${who.name}: ${plural(who.stars, 'star')}`)
-        .join(' · ');
       tools.replaceChildren(
         h('p', { class: 'ask2', text: 'Replace everything on this iPad with this backup?' }),
-        h('p', { class: 'fine2', text: `${when}${names} · ${plural(next.tasks.length, 'task')}` }),
+        h('p', { class: 'fine2', text: describeBackup(found) }),
         h(
           'div',
           { class: 'opts' },
-          h('button', { type: 'button', class: 'opt danger press', art: UI.open, onclick: () => restore(found) }, 'Replace'),
+          h('button', { type: 'button', class: 'opt danger press', art: UI.open, onclick: () => applyBackup(ctx, found, state.pin) }, 'Replace'),
           h('button', { type: 'button', class: 'opt press', onclick: () => paintTools() }, 'Cancel'),
         ),
       );
@@ -276,11 +312,22 @@ export function buildSettings(ctx, redraw, leave) {
         'div',
         { class: 'opts' },
         h('button', { type: 'button', class: 'opt press', art: UI.save, onclick: backUp }, 'Back up'),
-        h('button', { type: 'button', class: 'opt press', art: UI.open, onclick: pickBackup }, 'Restore'),
+        h('button', { type: 'button', class: 'opt press', art: UI.open, onclick: () => chooseBackup(ctx, paintTools) }, 'Restore'),
         h('button', { type: 'button', class: 'opt press', art: UI.lock, onclick: () => leave('pin') }, 'Change PIN'),
       ),
-      h('p', { class: 'fine2', text: 'A backup file holds the tasks, stars, photos and voices. It never holds the PIN.' }),
+      h('p', { class: 'fine2', text: `${lastBackupText()}. A backup file holds the tasks, stars, photos and voices. It never holds the PIN.` }),
     );
+  }
+  // How long ago a backup file was last made on this iPad. A parent who forgot the PIN needs one.
+  function lastBackupText() {
+    if (!state.lastBackup) return 'No backup yet';
+    const days = Math.max(0, daysBetween(state.lastBackup, ctx.today));
+    return `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
+  }
+  function madeBackup() {
+    state.lastBackup = ctx.today;
+    ctx.save();
+    if (tools.isConnected) paintTools();
   }
   paintTools();
 
@@ -292,6 +339,7 @@ export function buildSettings(ctx, redraw, leave) {
       if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
         try {
           await navigator.share({ files: [file] });
+          madeBackup();
           return;
         } catch (error) {
           if (error?.name === 'AbortError') return; // the sheet was closed
@@ -303,59 +351,11 @@ export function buildSettings(ctx, redraw, leave) {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      madeBackup();
       ctx.note('Backup file made');
     } catch {
       ctx.note('The backup could not be made');
     }
-  }
-
-  // The chooser sits on the page while it is open, like the photo chooser: the iPad then tells it what was picked.
-  function pickBackup() {
-    const input = h('input', { type: 'file', accept: 'application/json,.json', hidden: '' });
-    input.addEventListener('change', async () => {
-      const file = input.files?.[0];
-      input.remove();
-      if (!file) return;
-      try {
-        if (file.size > BACKUP_MAX_BYTES) throw new Error('This file is too big to be a backup.');
-        paintTools(readBackup(await file.text()));
-      } catch (error) {
-        ctx.note(error?.message || 'This file is not a Star Squad backup.');
-      }
-    });
-    input.addEventListener('cancel', () => input.remove());
-    document.body.append(input);
-    input.click();
-  }
-
-  async function restore({ state: next, media: files }) {
-    const before = ctx.state;
-    next.pin = state.pin; // the PIN on this iPad stays
-    ctx.state = next;
-    if (!(await ctx.save())) {
-      ctx.state = before; // nothing was replaced
-      return;
-    }
-    // From here the tasks and stars are the backup's, so the page starts again whatever happens to the pictures.
-    let failed;
-    try {
-      failed = await media.importAll(files);
-    } catch {
-      failed = Object.entries(files).flatMap(([taskId, mine]) => Object.keys(mine).map((kind) => ({ taskId, kind })));
-    }
-    if (failed.length) {
-      // A task whose photo or voice could not be stored goes back to its picture and the iPad's voice.
-      for (const { taskId, kind } of failed) {
-        const task = next.tasks.find((item) => item.id === taskId);
-        if (task) task[kind] = false;
-      }
-      ctx.note('Restored. Some photos or voices could not be saved.');
-    }
-    // Saved once more now that the photos and voices are in place: another open copy of the app loaded afresh
-    // at the first save, before they were there, and loads again now.
-    await ctx.save();
-    if (failed.length) await new Promise((done) => setTimeout(done, 2600));
-    location.reload();
   }
 
   const base = import.meta.env.BASE_URL;

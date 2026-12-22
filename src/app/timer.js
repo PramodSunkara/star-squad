@@ -204,6 +204,7 @@ function openSheet(kidId) {
       { class: 'row other' },
       h('div', { class: 'step', role: 'group', 'aria-label': 'Other number of minutes' }, less, amount, more),
       h('button', { type: 'button', class: 'more press', art: UI.clock, onclick: () => extend(kidId, EXTEND_STEPS[at]) }, 'Add time'),
+      h('button', { type: 'button', class: 'more press', art: UI.back, onclick: () => notYet(kidId) }, 'Not yet'),
     ),
   );
   $('app').append(back, el);
@@ -239,6 +240,14 @@ function extend(kidId, minutes) {
   extendTimer(ctx.state, kidId, minutes, Date.now());
   ctx.save();
   closeSheet();
+}
+
+// "Not yet": the timer stops, no star, and the task stays on his list.
+function notYet(kidId) {
+  stopTimer(ctx.state, kidId);
+  ctx.save();
+  closeSheet();
+  ctx.timerStopped(kidId);
 }
 
 // `early` is the Done button on the timer screen; the answer "Yes" after the alarm is not early.

@@ -115,6 +115,9 @@ const line = (d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-wid
 export const UI = {
   check: svg('0 0 24 24', line('M4.500 12.500l5 5L19.500 7')),
   back: svg('0 0 24 24', line('M14.500 5l-7 7 7 7')),
+  off: svg('0 0 24 24', line('M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM6 18 18 6')),
+  up: svg('0 0 24 24', line('M5 14.500l7-7 7 7')),
+  down: svg('0 0 24 24', line('M5 9.500l7 7 7-7')),
   undo: svg('0 0 24 24', line('M9 7 4.500 11.500 9 16M5 11.500h9a5 5 0 0 1 0 10h-2')),
   clock: svg('0 0 24 24', `<circle cx="12" cy="12" r="8.500" fill="none" stroke="currentColor" stroke-width="2.800"/>${line('M12 7.500V12l3 2')}`),
   play: svg('0 0 24 24', `<path d="M8 5.200v13.600a1 1 0 0 0 1.500.900l11-6.800a1 1 0 0 0 0-1.700l-11-6.800A1 1 0 0 0 8 5.200z" fill="currentColor"/>`),

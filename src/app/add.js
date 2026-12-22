@@ -12,6 +12,8 @@ import {
   addTask,
   editTask,
   removeTask,
+  moveTask,
+  placeIn,
   starsFor,
   cleanText,
   isForDay,
@@ -172,6 +174,7 @@ export function buildAdd(ctx) {
       h('div', { class: 'opts' }, button('Say the task', UI.speaker, () =>
           ctx.state.settings.muted ? ctx.note('Sound is off') : sayTask({ ...task, name: cleanText(name.value, TASK_NAME_MAX) || task.name }),
         )),
+      ...mover(task),
       h(
         'div',
         { class: 'last' },
@@ -204,6 +207,32 @@ export function buildAdd(ctx) {
             ),
       ),
     );
+  }
+
+  // Its place among the tasks of its routine, as the boy sees them. Moved at once, like a photo.
+  function mover(task) {
+    const { at, of } = placeIn(state, task);
+    if (of < 2) return [];
+    const routine = ROUTINES.find((r) => r.id === task.routine).label;
+    const arrow = (by, label, art) => {
+      const button = h('button', {
+        type: 'button',
+        class: 'opt press',
+        'aria-label': label,
+        art,
+        onclick: () => {
+          if (!moveTask(state, task, by)) return;
+          ctx.save();
+          paintExtras();
+        },
+      });
+      button.disabled = at + by < 0 || at + by >= of;
+      return button;
+    };
+    return [
+      h('h3', { text: `Place in ${routine}` }),
+      h('div', { class: 'step', role: 'group', 'aria-label': `Place in ${routine}` }, arrow(-1, 'Move up', UI.up), h('span', { class: 'mins', role: 'status', text: `${at + 1} of ${of}` }), arrow(1, 'Move down', UI.down)),
+    ];
   }
 
   // One recording at a time. Stop keeps it; leaving the screen, Save and Delete throw an unfinished one away,
@@ -300,6 +329,14 @@ export function buildAdd(ctx) {
 
   // Parents only: is it a must-do, and how many stars it earns.
   const must = h('button', { type: 'button', class: 'opt press', onclick: () => ((form.must = !form.must), refresh()) }, 'Must do');
+  // A new task can go on both boys' lists at once.
+  let forBoth = false;
+  const everyone = Object.values(state.kids)
+    .map((each) => each.name)
+    .join(' and ');
+  const whose = h('span', { class: 'label', text: who.name });
+  const brother = h('span', { class: 'emblem', art: EMBLEMS[Object.entries(state.kids).find(([id]) => id !== kidId)[1].theme] });
+  const both = h('button', { type: 'button', class: 'opt press', onclick: () => ((forBoth = !forBoth), refresh()) }, 'For both');
   const fewer = h('button', { type: 'button', class: 'opt press', 'aria-label': 'Fewer stars', text: '−', onclick: () => stepStars(-1) });
   const extra = h('button', { type: 'button', class: 'opt press', 'aria-label': 'More stars', text: '+', onclick: () => stepStars(1) });
   const worthText = h('span');
@@ -389,6 +426,9 @@ export function buildAdd(ctx) {
     less.disabled = form.minutes === TIMER_CHOICES[0];
     more.disabled = form.minutes === TIMER_CHOICES[TIMER_CHOICES.length - 1];
     must.setAttribute('aria-pressed', String(form.must));
+    both.setAttribute('aria-pressed', String(forBoth));
+    whose.textContent = forBoth ? everyone : who.name;
+    brother.hidden = !forBoth;
     worthText.textContent = `${stars()} ${stars() === 1 ? 'star' : 'stars'}`;
     fewer.disabled = stars() <= 1;
     extra.disabled = stars() >= STARS_MAX;
@@ -417,14 +457,19 @@ export function buildAdd(ctx) {
       leave();
       return;
     }
-    const task = addTask(state, kidId, { ...form, name: text }, today);
-    if (form.stars != null && form.stars !== usual) task.stars = form.stars;
+    const [task] = (forBoth ? Object.keys(state.kids) : [kidId]).map((id) => {
+      const added = addTask(state, id, { ...form, name: text }, today);
+      if (form.stars != null && form.stars !== usual) added.stars = form.stars;
+      return added;
+    });
+    const forWhom = forBoth ? ' for both' : '';
     ctx.save();
     name.value = '';
     form = blank();
+    forBoth = false;
     paintTiles();
     refresh();
-    ctx.note(isForDay(task, today) ? 'Added' : `Added for ${repeatText(task)}`);
+    ctx.note(isForDay(task, today) ? `Added${forWhom}` : `Added${forWhom}, for ${repeatText(task)}`);
   }
 
   if (editing) name.value = editing.name;
@@ -462,7 +507,7 @@ export function buildAdd(ctx) {
       { class: 'bar' },
       h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: back }),
       h('h1', { text: editing ? 'Edit task' : 'Add a task' }),
-      h('span', { class: 'for' }, h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), h('span', { class: 'label', text: who.name })),
+      h('span', { class: 'for' }, h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), brother, whose),
     ),
     h(
       'div',
@@ -481,7 +526,7 @@ export function buildAdd(ctx) {
         days,
         dayRow,
         parent ? h('h3', { text: 'For parents' }) : null,
-        parent ? h('div', { class: 'last grown' }, must, h('div', { class: 'step', role: 'group', 'aria-label': 'Stars' }, fewer, worth, extra)) : null,
+        parent ? h('div', { class: 'last grown' }, h('div', { class: 'opts' }, must, editing ? null : both), h('div', { class: 'step', role: 'group', 'aria-label': 'Stars' }, fewer, worth, extra)) : null,
         h('div', { class: 'last' }, h('div', { class: 'step', role: 'group', 'aria-label': 'Timer' }, less, minutes, more), save),
       ),
     ),

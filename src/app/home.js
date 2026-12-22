@@ -9,6 +9,7 @@ import * as media from './media.js';
 import {
   ROUTINES,
   CHALLENGES,
+  MAY_ADD,
   tasksFor,
   pendingFor,
   pickTask,
@@ -117,8 +118,10 @@ export function reset() {
   riderAt = null;
 }
 
-// Team bonus stars a child has but has not been told about yet. The count shows them when their cheer opens.
-const owed = (id) => waiting(id).reduce((sum, item) => sum + (item.kind === 'team' ? item.stars : 0), 0);
+// Stars a child has but has not been told about yet: the team bonus, and bonus stars from a parent.
+// The count shows them when their cheer opens.
+const comesLater = (item) => item.kind === 'team' || item.kind === 'bonus';
+const owed = (id) => waiting(id).reduce((sum, item) => sum + (comesLater(item) ? item.stars : 0), 0);
 
 // The count on screen for one child catches up with his real stars, with no animation.
 export function sync(id) {
@@ -181,7 +184,8 @@ export function renderTop() {
       h('span', { class: 'count', id: 'count', art: UI.star }, h('span', { id: 'count-n', text: String(count) })),
       h('span', { class: 'level' }, h('span', { text: `Level ${level}` }), h('span', { class: 'bar' }, fill)),
     ),
-    h('button', { type: 'button', class: 'parent press', 'aria-label': 'Add a task', art: UI.plus, onclick: () => !busy && ctx.go('add') }),
+    // The little brother asks a parent for new tasks.
+    ...(MAY_ADD[state.active] ? [h('button', { type: 'button', class: 'parent press', 'aria-label': 'Add a task', art: UI.plus, onclick: () => !busy && ctx.go('add') })] : []),
     h('button', { type: 'button', class: 'parent press', 'aria-label': 'Parents', art: UI.lock, onclick: () => !busy && ctx.go('gate') }),
   );
 }
@@ -271,10 +275,30 @@ function buildCard(task, isNext) {
 }
 
 // Things to add, under the tasks still to do: a whole routine in one tap, or one ready-made task.
-function buildMore() {
+// The ready-made tasks this boy does not have yet.
+function missingPresets() {
   const { state } = ctx;
   const have = new Set(state.tasks.filter((task) => task.kid === state.active && !isOver(task)).map((task) => task.preset));
-  const missing = PRESETS.filter((preset) => !have.has(preset.preset));
+  return PRESETS.filter((preset) => !have.has(preset.preset));
+}
+
+// Everything is done and there is nothing left to offer: his own emblem, bobbing, fills the free half.
+// A tap on it says the words, for a boy who cannot read them yet.
+function buildRest() {
+  const who = kid();
+  const words = 'See you tomorrow!';
+  const say = () => who.readAloud && !sound.isQuiet() && speech.say(`All done! ${words}`, ctx.state.settings.voice);
+  return h(
+    'div',
+    { class: 'rest' },
+    h('div', { class: 'restcard', onclick: say }, h('div', { class: 'prize sticker bob', art: EMBLEMS[who.theme] }), h('p', { text: words })),
+  );
+}
+
+function buildMore() {
+  const { state } = ctx;
+  if (!MAY_ADD[state.active]) return [];
+  const missing = missingPresets();
   const sets = ROUTINES.map((routine) => ({ routine, presets: missing.filter((preset) => preset.routine === routine.id) })).filter(
     (set) => set.presets.length,
   );
@@ -395,6 +419,7 @@ export function buildHome() {
       h('div', { class: 'group' }, h('h3', { art: ROUTINE_ICONS[group.id] }, group.label), h('div', { class: 'tiles' }, ...tasks.map((task) => buildCard(task, false)))),
     );
   }
+  if (all.length && !next && (!MAY_ADD[state.active] || !missingPresets().length)) later.append(buildRest());
   later.append(...buildMore());
   const doneLine = buildDoneLine(finished, log);
   if (doneLine) later.append(doneLine);
@@ -734,6 +759,15 @@ function cheerBody(item) {
       button: 'Yay!',
     };
   }
+  if (item.kind === 'bonus') {
+    return {
+      sound: 'treat',
+      title: item.stars === 1 ? 'Bonus star!' : 'Bonus stars!',
+      say: `${item.stars === 1 ? 'A bonus star' : `${item.stars} bonus stars`} for you, ${who.name}!`,
+      pic: h('div', { class: 'prize medal bonus', art: UI.star }, h('span', { text: `+${item.stars}` })),
+      button: 'Yay!',
+    };
+  }
   return {
     sound: 'level',
     title: `Level ${item.level}!`,
@@ -768,7 +802,7 @@ function openCheer(item) {
     // A tap on the picture says it again, for a boy who cannot read the words.
     body.pic.addEventListener('click', () => speech.say(body.say, ctx.state.settings.voice));
   }
-  if (item.kind === 'team') {
+  if (comesLater(item)) {
     // The bonus stars join the count now, with the cheer that explains them.
     const id = ctx.state.active;
     shown[id] = Math.min(ctx.state.kids[id].stars, shown[id] + item.stars);
