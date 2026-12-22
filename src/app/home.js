@@ -530,8 +530,9 @@ function settle(before) {
 // `at`: the tap or the end of the swipe, for where the finger is.
 async function completeTask(task, wrap, { speed = 0, tapped = false, at = null } = {}) {
   const { state, today } = ctx;
+  const began = performance.now();
   if (tapped && busy) {
-    calm = performance.now() + CALM_MS;
+    calm = began + CALM_MS;
     return;
   }
   if (tapped && tooSoon(at)) return;
@@ -575,7 +576,9 @@ async function completeTask(task, wrap, { speed = 0, tapped = false, at = null }
   confetti();
   showUndo(() => undoFinish(state, task, today, out), () => forgetCheers(task, today));
   showCheers(CHEER_WAIT);
-  calm = performance.now() + CALM_MS;
+  // The wait counts from the tap, not from the end of the animation: by then the next card has arrived,
+  // and a boy who ticks it on purpose a moment later is not held back.
+  calm = began + CALM_MS;
   spot = placeOf(at);
   busy = false;
 }

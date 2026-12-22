@@ -268,11 +268,20 @@ export function buildAdd(ctx) {
     min: today,
     max: lastPlanDay(today),
     'aria-label': 'Pick a day',
+    // A date typed on a keyboard passes through half-typed dates, so only a day that can be planned is taken here.
     onchange: () => {
-      if (!dayInput.value) return; // half typed
       const day = planDay(dayInput.value, today);
-      if (day) form.from = day;
-      else ctx.note('Pick a day in the next 3 months'); // the day chosen before stays
+      if (day) {
+        form.from = day;
+        refresh();
+      } else if (!dayInput.value) {
+        // Cleared with the picker's own button: the day chosen before stays, and the field shows it again.
+        setTimeout(() => document.activeElement === dayInput || refresh(), 0);
+      }
+    },
+    // Leaving the field with a day that cannot be planned: say so, and show the day chosen before.
+    onblur: () => {
+      if (dayInput.value && !planDay(dayInput.value, today)) ctx.note('Pick a day in the next 3 months');
       refresh();
     },
   });

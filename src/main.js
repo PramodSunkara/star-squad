@@ -22,8 +22,10 @@ let noteTimer;
 
 // Two open copies of the app (two tabs, or a tab and the Home Screen app) would overwrite each other's stars.
 // When one copy saves, any other copy loads afresh.
+// A copy that is only starting up tidies and saves too; that must not reload the copy someone is using.
 const copies = 'BroadcastChannel' in window ? new BroadcastChannel('star-squad') : null;
 copies?.addEventListener('message', () => location.reload());
+let starting = true;
 
 const ctx = {
   state: null,
@@ -32,8 +34,9 @@ const ctx = {
   // Every save also keeps today's streak record in step with what is done.
   save: () => {
     syncDay(ctx.state, ctx.today);
+    const tell = !starting;
     return save(ctx.state).then(
-      () => copies?.postMessage('saved'),
+      () => tell && copies?.postMessage('saved'),
       () => note('Could not save'),
     );
   },
@@ -157,6 +160,7 @@ async function start() {
   if (screen === 'home') home.gather();
   render();
   if (screen === 'home') home.arrive();
+  starting = false;
   document.addEventListener('visibilitychange', () => document.hidden || checkDay());
   setInterval(checkDay, 30_000);
 }
