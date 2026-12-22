@@ -20,6 +20,11 @@ let screen = null;
 let shownTheme = null;
 let noteTimer;
 
+// Two open copies of the app (two tabs, or a tab and the Home Screen app) would overwrite each other's stars.
+// When one copy saves, any other copy loads afresh.
+const copies = 'BroadcastChannel' in window ? new BroadcastChannel('star-squad') : null;
+copies?.addEventListener('message', () => location.reload());
+
 const ctx = {
   state: null,
   today: '',
@@ -27,7 +32,10 @@ const ctx = {
   // Every save also keeps today's streak record in step with what is done.
   save: () => {
     syncDay(ctx.state, ctx.today);
-    return save(ctx.state).catch(() => note('Could not save'));
+    return save(ctx.state).then(
+      () => copies?.postMessage('saved'),
+      () => note('Could not save'),
+    );
   },
   go,
   note,
@@ -95,6 +103,7 @@ async function finished(task, out, day) {
   if (screen === 'home' || screen === 'timer') home.renderTop();
   // The boy who is looking may have news of his own: the team bonus his brother just completed.
   if (screen === 'home') home.tell();
+  if (screen === 'stars') go('stars'); // My stars shows the new numbers
   note(out.earned ? `${who.name}: ${out.earned} ${out.earned === 1 ? 'star' : 'stars'}` : `${who.name}: done`);
 }
 

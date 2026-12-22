@@ -15,6 +15,7 @@ import {
   starsFor,
   cleanText,
   isForDay,
+  isOver,
   repeatText,
   timerText,
   dayPlus,
@@ -73,7 +74,7 @@ export function buildAdd(ctx) {
     tiles.replaceChildren(
       ...PRESETS.map((preset) => {
         const picked = form.preset === preset.preset;
-        const onList = state.tasks.some((task) => task.kid === kidId && task.preset === preset.preset);
+        const onList = state.tasks.some((task) => task.kid === kidId && task.preset === preset.preset && !isOver(task));
         return h(
           'button',
           {
@@ -266,7 +267,10 @@ export function buildAdd(ctx) {
     max: lastPlanDay(today),
     'aria-label': 'Pick a day',
     onchange: () => {
-      form.from = planDay(dayInput.value, today) ?? today;
+      if (!dayInput.value) return; // half typed
+      const day = planDay(dayInput.value, today);
+      if (!day) ctx.note('Pick a day in the next 3 months');
+      form.from = day ?? today;
       refresh();
     },
   });
@@ -376,6 +380,8 @@ export function buildAdd(ctx) {
     const text = cleanText(name.value, TASK_NAME_MAX);
     if (!text || (form.repeat === 'days' && !form.days.size)) return;
     name.blur();
+    // A ready-made task given another name is the family's own task, so the ready-made one can be added again.
+    if (form.preset && PRESETS.find((preset) => preset.preset === form.preset)?.name !== text) form.preset = null;
     if (editing) {
       recording?.cancel();
       editTask(state, editing, { ...form, name: text }, today);

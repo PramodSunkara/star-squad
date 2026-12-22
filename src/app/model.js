@@ -193,6 +193,9 @@ export function isForDay(task, day) {
   return true;
 }
 
+// A one-day task that has been done: it is over, and leaves the list at the start of the next day.
+export const isOver = (task) => task.repeat === 'once' && task.doneDay != null;
+
 export function isDone(state, task, day) {
   if (task.repeat === 'once') return task.doneDay != null;
   const entry = state.done[day]?.[task.id];
@@ -536,12 +539,18 @@ export function undoFinish(state, task, day, out) {
   syncDay(state, day);
 }
 
-// The team bonus this child has not been shown yet (his brother finished last), or 0. Marks it as shown.
-export function teamNews(state, kidId, day) {
-  const team = state.team[day];
-  if (!team || team.seen.includes(kidId)) return 0;
-  team.seen.push(kidId);
-  return team.stars;
+// The team bonuses this child has not been told about yet (his brother finished last), oldest first:
+// [{ day, stars }]. Usually none or one; it can be yesterday's when he next opens his screen in the morning.
+// Marks them as told.
+export function teamNews(state, kidId) {
+  const news = [];
+  for (const day of Object.keys(state.team).sort()) {
+    const team = state.team[day];
+    if (team.seen.includes(kidId)) continue;
+    team.seen.push(kidId);
+    news.push({ day, stars: team.stars });
+  }
+  return news;
 }
 
 // A level this child reached while away from his screen (the team bonus), or null. Marks it as celebrated.
@@ -599,9 +608,9 @@ export function prune(state, today) {
     state.tasks = kept;
     dropped = true;
   }
-  // Cheers still waiting from an earlier day: a sticker or a level is still news, a fun break or team bonus is not.
+  // Cheers still waiting from an earlier day are still news, except a fun break: its moment has passed.
   for (const [kidId, list] of Object.entries(state.cheers ?? {})) {
-    const fresh = list.filter((item) => item.day === today || item.kind === 'sticker' || item.kind === 'level');
+    const fresh = list.filter((item) => item.day === today || item.kind !== 'challenge');
     if (fresh.length !== list.length) {
       state.cheers[kidId] = fresh;
       dropped = true;

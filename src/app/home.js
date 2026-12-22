@@ -18,6 +18,7 @@ import {
   finishTask,
   undoFinish,
   teamNews,
+  isOver,
   levelNews,
   addTask,
   removeTask,
@@ -217,7 +218,7 @@ function buildCard(task, isNext) {
 // Things to add, under the tasks still to do: a whole routine in one tap, or one ready-made task.
 function buildMore() {
   const { state } = ctx;
-  const have = new Set(state.tasks.filter((task) => task.kid === state.active).map((task) => task.preset));
+  const have = new Set(state.tasks.filter((task) => task.kid === state.active && !isOver(task)).map((task) => task.preset));
   const missing = PRESETS.filter((preset) => !have.has(preset.preset));
   const sets = ROUTINES.map((routine) => ({ routine, presets: missing.filter((preset) => preset.routine === routine.id) })).filter(
     (set) => set.presets.length,
@@ -297,7 +298,8 @@ function addSet(presets) {
   settle(before);
   ctx.note(`Added ${added.length}`);
   showUndo(() => {
-    for (const task of added) removeTask(state, task.id);
+    for (const task of added) removeTask(state, task.id, today);
+    ctx.note('Taken off');
   });
 }
 
@@ -404,7 +406,7 @@ function makeSwipeable(wrap, card, task, isNext) {
   });
 
   card.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== pointer) return;
+    if (e.pointerId !== pointer || busy) return; // while a card is flying off, nothing is dragged
     const mx = e.clientX - startX;
     const my = e.clientY - startY;
     if (!decided) {
@@ -525,12 +527,18 @@ async function completeTask(task, wrap, { speed = 0, tapped = false } = {}) {
   before.delete(task.id);
   if (!reduce.matches) {
     gsap.to(wrap.querySelector('.under'), { opacity: 1, duration: 0.12 });
-    await gsap.to(card, {
-      x: wrap.offsetWidth * 1.2,
-      rotation: 9,
-      opacity: 0,
-      duration: speed > 1 ? 0.22 : 0.32,
-      ease: 'power2.out',
+    // Whatever happens to the animation, the task is finished and the screen stays usable.
+    await new Promise((resolve) => {
+      gsap.to(card, {
+        x: wrap.offsetWidth * 1.2,
+        rotation: 9,
+        opacity: 0,
+        duration: speed > 1 ? 0.22 : 0.32,
+        ease: 'power2.out',
+        onComplete: resolve,
+        onInterrupt: resolve,
+      });
+      setTimeout(resolve, 600);
     });
   }
   // Stars are given straight away and saved straight away.
@@ -586,14 +594,15 @@ export function gather() {
   const { state, today } = ctx;
   const id = state.active;
   const list = waiting(id);
-  const bonus = teamNews(state, id, today);
-  if (bonus && !list.some((item) => item.kind === 'team' && item.day === today)) {
-    list.push({ kind: 'team', stars: bonus, day: today });
-    shown[id] -= bonus; // the count rises when the cheer opens
+  const news = teamNews(state, id);
+  for (const { day, stars } of news) {
+    if (list.some((item) => item.kind === 'team' && item.day === day)) continue;
+    list.push({ kind: 'team', stars, day });
+    shown[id] -= stars; // the count rises when the cheer opens
   }
   const level = levelNews(state, id);
   if (level) list.push({ kind: 'level', level, day: today });
-  if (bonus || level) ctx.save();
+  if (news.length || level) ctx.save();
 }
 
 // Called when his home screen is showing: the cheers come, one at a time.
@@ -647,7 +656,7 @@ function cheerBody(item) {
         ...Object.values(ctx.state.kids).map((each) => h('span', { class: 'emblem', art: EMBLEMS[each.theme] })),
         h('span', { class: 'plus', art: UI.star }, `+${item.stars}`),
       ),
-      text: 'You both finished today',
+      text: 'You both finished!',
       button: 'Yay!',
     };
   }
@@ -676,6 +685,7 @@ function openCheer(item) {
   back.classList.add('open');
   el.classList.add('open');
   cheer = { el, back, item };
+  clearTimeout(undoTimer); // Undo stays while he looks at the cheer
   sound.play(body.sound);
   if (kid().readAloud) {
     speech.say(body.say, ctx.state.settings.voice);
@@ -710,6 +720,7 @@ function closeCheer() {
     el.remove();
     back.remove();
   }, 450);
+  if ($('undo').classList.contains('show')) undoTimer = setTimeout(hideUndo, 3000);
   showCheers(500); // the next one, if any
 }
 
@@ -836,6 +847,7 @@ function showUndo(undo, forget) {
     undo();
     ctx.save();
     reset();
+    gather(); // taking tasks off again can finish the day for both boys
     renderTop();
     renderMain();
     settle(before);

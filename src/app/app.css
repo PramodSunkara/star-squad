@@ -1442,10 +1442,31 @@ button.score {
   background: none;
 }
 
+/* Side by side, the two boxes of My stars are the same height. */
+.mine .cols {
+  align-items: stretch;
+}
+
 .book {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* The little brother's page: bigger pictures to tap. */
+[data-kid='little'] .theme {
+  min-height: 112px;
+  font-size: 19px;
+}
+
+[data-kid='little'] .theme .emblem {
+  width: 64px;
+  height: 64px;
+}
+
+[data-kid='little'] .theme .emblem svg {
+  width: 60px;
+  height: 60px;
 }
 
 .slot {
@@ -1550,13 +1571,15 @@ button.score {
   }
 
   /* Parents: each boy keeps half the screen and his own list scrolls, so both names and Add buttons stay in view. */
+  /* A short list takes only the room it needs; two long lists share the screen equally. */
   .parents .cols {
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, max-content) minmax(0, max-content);
+    align-items: stretch;
     overflow: hidden;
   }
 
   .parents .box {
-    max-height: 100%;
+    min-height: 0;
     grid-template-rows: auto minmax(0, 1fr);
   }
 
