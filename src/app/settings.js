@@ -157,22 +157,23 @@ export function buildSettings(ctx, redraw, retheme) {
 
   /* ---------- voice and sound ---------- */
 
-  const voices = speech.listVoices();
-  const voicePick = h(
-    'select',
-    {
-      class: 'pickv',
-      'aria-label': 'Voice',
-      onchange: () => {
-        settings.voice.name = voicePick.value || null;
-        saved();
-        hear();
-      },
+  const voicePick = h('select', {
+    class: 'pickv',
+    'aria-label': 'Voice',
+    onchange: () => {
+      settings.voice.name = voicePick.value || null;
+      saved();
+      hear();
     },
-    h('option', { value: '', text: 'The iPad’s own choice' }),
-    ...voices.map((voice) => h('option', { value: voice.name, text: voice.name })),
-  );
-  voicePick.value = voices.some((voice) => voice.name === settings.voice.name) ? settings.voice.name : '';
+  });
+  function fillVoices() {
+    const voices = speech.listVoices();
+    voicePick.replaceChildren(h('option', { value: '', text: 'The iPad’s own choice' }), ...voices.map((voice) => h('option', { value: voice.name, text: voice.name })));
+    voicePick.value = voices.some((voice) => voice.name === settings.voice.name) ? settings.voice.name : '';
+    return voices.length;
+  }
+  // Some iPads fill the voice list a moment after the page opens.
+  if (!fillVoices()) globalThis.speechSynthesis?.addEventListener?.('voiceschanged', () => voicePick.isConnected && fillVoices(), { once: true });
   function hear() {
     if (settings.muted) ctx.note('Sound is off');
     else if (!speech.say('Time to brush your teeth!', settings.voice)) ctx.note('This iPad cannot read aloud');
