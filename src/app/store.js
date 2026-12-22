@@ -40,11 +40,6 @@ export async function putMedia(kind, taskId, blob) {
   await set(mediaKey(kind, taskId), { type: blob.type, data: await blob.arrayBuffer() }, db);
 }
 
-export async function getMedia(kind, taskId) {
-  const saved = await get(mediaKey(kind, taskId), db);
-  return saved ? new Blob([saved.data], { type: saved.type }) : null;
-}
-
 export function dropMedia(kind, taskId) {
   return del(mediaKey(kind, taskId), db);
 }

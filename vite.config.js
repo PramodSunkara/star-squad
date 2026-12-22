@@ -44,7 +44,6 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         test: fileURLToPath(new URL('./test.html', import.meta.url)),
-        preview: fileURLToPath(new URL('./preview.html', import.meta.url)),
       },
     },
   },

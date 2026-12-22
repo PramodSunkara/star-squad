@@ -1,4 +1,4 @@
-// Small DOM helpers shared by the app and the design preview.
+// Small DOM helpers.
 
 export const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const $ = (id) => document.getElementById(id);

@@ -1,18 +1,52 @@
-// The parent area behind the PIN: each boy's tasks, with Add and Edit (photo, voice and Delete are in Edit).
-// Today's check, the weekly view, settings and backup come in the next stage.
+// The parent area behind the PIN, in four pages:
+// Tasks (each boy's tasks, with Add and Edit), Today (what was marked done, with Send back),
+// Week (what was skipped most) and Settings (in settings.js).
 import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { ROUTINES, STARS_MAX, repeatText, starsFor, setStars, isDone } from './model.js';
+import {
+  ROUTINES,
+  STARS_MAX,
+  STICKER_IDS,
+  repeatText,
+  starsFor,
+  setStars,
+  isDone,
+  tasksFor,
+  doneToday,
+  sendBack,
+  weekReport,
+  levelOf,
+  starsToNext,
+} from './model.js';
 import { picOf } from './home.js';
-import * as sound from './sound.js';
 import { checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
+import { buildSettings } from './settings.js';
+
+const PAGES = [
+  ['tasks', 'Tasks'],
+  ['today', 'Today'],
+  ['week', 'Week'],
+  ['settings', 'Settings'],
+];
+const HINTS = {
+  tasks: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, add a photo or delete.',
+  today: 'Send back puts a task on the list again. No stars are taken away: its star counts once it is done again.',
+  week: 'The seven days before today. Only tasks that repeat are counted.',
+  settings: 'Changes are saved as you make them.',
+};
+const STICKER_COUNT = Object.values(STICKER_IDS).flat().length;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const timeText = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 export function buildGate(ctx) {
   const pad = buildPinPad({
     title: 'Parents only',
     onEnter: async (pin) => {
-      if (await checkPin(pin, ctx.state.pin)) ctx.go('parents');
+      if (await checkPin(pin, ctx.state.pin)) {
+        ctx.parentPage = 'tasks';
+        ctx.go('parents');
+      }
       else pad.ask({ text: 'Wrong PIN', shake: true });
     },
   });
@@ -28,35 +62,6 @@ export function buildGate(ctx) {
   );
 }
 
-// One switch for every sound and the voice, for quiet times. It is saved, so it stays off until a parent turns it on.
-function soundSwitch(ctx) {
-  const { settings } = ctx.state;
-  const label = () => (settings.muted ? 'Sound off' : 'Sound on');
-  const text = h('span', { text: label() });
-  const button = h(
-    'button',
-    {
-      type: 'button',
-      class: `check sound press${settings.muted ? ' off' : ''}`,
-      'aria-pressed': String(!settings.muted),
-      'aria-label': 'Sound',
-      art: UI.speaker,
-      onclick: () => {
-        settings.muted = !settings.muted;
-        sound.setQuiet(settings.muted);
-        ctx.save();
-        text.textContent = label();
-        button.classList.toggle('off', settings.muted);
-        button.setAttribute('aria-pressed', String(!settings.muted));
-        if (!settings.muted) sound.play('tap');
-        ctx.note(label());
-      },
-    },
-    text,
-  );
-  return button;
-}
-
 export function buildParents(ctx) {
   const { state, today } = ctx;
   const cols = h('div', { class: 'cols' });
@@ -66,6 +71,96 @@ export function buildParents(ctx) {
     ctx.parentPlace = places();
     ctx.go('add', prepare);
   };
+
+  const kidHead = (id, who, ...more) =>
+    h('h2', {}, h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), h('span', { class: 'label', text: who.name }), h('span', { class: 'stars', art: UI.star }, String(who.stars)), ...more);
+
+  // Today: what each boy marked done, newest first, with his totals.
+  function paintToday() {
+    cols.replaceChildren(
+      ...Object.entries(state.kids).map(([id, who]) => {
+        const done = doneToday(state, id, today);
+        const all = tasksFor(state, id, today).length;
+        const { level } = levelOf(who.stars, state.settings);
+        return h(
+          'section',
+          { class: 'box' },
+          kidHead(id, who),
+          h('p', {
+            class: 'totals',
+            text: `Level ${level} · ${plural(starsToNext(who.stars, state.settings), 'star')} to Level ${level + 1} · ${who.stickers.length} of ${STICKER_COUNT} stickers`,
+          }),
+          h('h3', { text: all ? `${done.length} of ${all} done today` : 'No tasks today' }),
+          done.length
+            ? h(
+                'ul',
+                { class: 'rows' },
+                ...done.map(({ task, at, stars }) =>
+                  h(
+                    'li',
+                    {},
+                    picOf(task),
+                    h('span', { class: 'words' }, h('span', { class: 'name', text: task.name }), h('span', { class: 'sub', text: `${at ? `${timeText(at)} · ` : ''}${plural(stars, 'star')}` })),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        class: 'sendback press',
+                        art: UI.redo,
+                        'aria-label': `Send back ${task.name}`,
+                        onclick: () => {
+                          if (!sendBack(state, task, today)) return;
+                          ctx.save();
+                          ctx.note(`Sent back to ${who.name}`);
+                          paintToday();
+                        },
+                      },
+                      'Send back',
+                    ),
+                  ),
+                ),
+              )
+            : all
+              ? h('p', { class: 'none', text: 'Nothing marked done yet' })
+              : null,
+        );
+      }),
+    );
+  }
+
+  // Week: for each repeating task, how many of the last seven days it was skipped. Most skipped first.
+  function paintWeek() {
+    cols.replaceChildren(
+      ...Object.entries(state.kids).map(([id, who]) => {
+        const rows = weekReport(state, id, today);
+        return h(
+          'section',
+          { class: 'box' },
+          kidHead(id, who),
+          rows.length
+            ? h(
+                'ul',
+                { class: 'rows' },
+                ...rows.map(({ task, due, missed }) =>
+                  h(
+                    'li',
+                    {},
+                    picOf(task),
+                    h(
+                      'span',
+                      { class: 'words' },
+                      h('span', { class: 'name', text: task.name }),
+                      h('span', { class: 'sub', text: missed ? `Skipped ${missed} of ${plural(due, 'day')}` : `Done on ${due === 1 ? 'its day' : `all ${due} days`}` }),
+                    ),
+                    missed ? h('span', { class: 'missed', 'aria-hidden': 'true', text: String(missed) }) : h('span', { class: 'missed none-missed', 'aria-hidden': 'true', art: UI.check }),
+                  ),
+                ),
+              )
+            : h('p', { class: 'none', text: 'Nothing to show yet. Tasks that repeat appear here after their first day.' }),
+        );
+      }),
+    );
+  }
 
   function paint() {
     cols.replaceChildren(
@@ -136,7 +231,34 @@ export function buildParents(ctx) {
       }),
     );
   }
-  paint();
+  const hint = h('p');
+  const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Parent pages' });
+  const main = h('main', { id: 'main', class: 'add parents' });
+  function show(page) {
+    ctx.parentPage = page;
+    main.dataset.page = page;
+    tabs.replaceChildren(
+      ...PAGES.map(([id, label]) => h('button', { type: 'button', class: 'tab press', 'aria-pressed': String(id === page), text: label, onclick: () => id !== ctx.parentPage && show(id) })),
+    );
+    hint.textContent = HINTS[page];
+    if (page === 'today') paintToday();
+    else if (page === 'week') paintWeek();
+    else if (page === 'settings') {
+      const again = () => {
+        const top = cols.scrollTop;
+        show('settings');
+        cols.scrollTop = top;
+      };
+      // A new theme changes the whole screen's colours and scene.
+      const retheme = () => {
+        ctx.parentPlace = [cols.scrollTop];
+        ctx.go('parents');
+      };
+      cols.replaceChildren(...buildSettings(ctx, again, retheme));
+    } else paint();
+    cols.scrollTop = 0;
+  }
+  show(PAGES.some(([id]) => id === ctx.parentPage) ? ctx.parentPage : 'tasks');
   const place = ctx.parentPlace;
   ctx.parentPlace = null;
   if (place) {
@@ -147,35 +269,10 @@ export function buildParents(ctx) {
     });
   }
 
-  const base = import.meta.env.BASE_URL;
-  return h(
-    'main',
-    { id: 'main', class: 'add parents' },
-    h(
-      'header',
-      { class: 'bar' },
-      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }),
-      h('h1', { text: 'Parents' }),
-      h('span', { class: 'ver', text: `Version ${ctx.version}` }),
-      soundSwitch(ctx),
-      h('button', {
-        type: 'button',
-        class: 'check press',
-        text: 'Check for update',
-        onclick: async () => {
-          ctx.note('Checking');
-          const found = await ctx.checkUpdate();
-          ctx.note(found === 'found' ? 'Update found' : found === 'current' ? 'Up to date' : 'Cannot check now');
-        },
-      }),
-    ),
+  main.append(
+    h('header', { class: 'bar' }, h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }), h('h1', { text: 'Parents' }), tabs),
     cols,
-    h(
-      'footer',
-      { class: 'foot' },
-      h('p', { text: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, add a photo or delete. The PIN keeps children out. It is not strong security.' }),
-      h('a', { href: `${base}preview.html`, text: 'Design preview' }),
-      h('a', { href: `${base}test.html`, text: 'iPad test page' }),
-    ),
+    h('footer', { class: 'foot' }, hint),
   );
+  return main;
 }

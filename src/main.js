@@ -15,6 +15,7 @@ import { buildSetup } from './app/setup.js';
 import { buildAdd } from './app/add.js';
 import { buildStars } from './app/stars.js';
 import { buildGate, buildParents } from './app/parents.js';
+import { buildNewPin } from './app/settings.js';
 
 let screen = null;
 let shownTheme = null;
@@ -35,9 +36,16 @@ const ctx = {
   save: () => {
     syncDay(ctx.state, ctx.today);
     const tell = !starting;
+    // Answers whether it was saved.
     return save(ctx.state).then(
-      () => tell && copies?.postMessage('saved'),
-      () => note('Could not save'),
+      () => {
+        if (tell) copies?.postMessage('saved');
+        return true;
+      },
+      () => {
+        note('Could not save');
+        return false;
+      },
     );
   },
   go,
@@ -54,6 +62,7 @@ const SCREENS = {
   stars: () => buildStars(ctx),
   gate: () => buildGate(ctx),
   parents: () => buildParents(ctx),
+  pin: () => buildNewPin(ctx),
 };
 
 function render() {

@@ -327,39 +327,31 @@ body.update-ready #main {
   font-weight: 800;
 }
 
-.bar .ver {
+/* The four pages of the parent area. */
+.tabs {
   margin-left: auto;
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--ink-soft);
-}
-
-.bar .check {
-  min-height: 56px;
-  padding: 0 20px;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
   border-radius: 999px;
   background: #ffffff;
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 800;
-  white-space: nowrap;
   box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--ink) 50%, transparent);
 }
 
-.bar .sound {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.tab {
+  min-height: 60px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
-.bar .sound svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
-}
-
-.bar .sound.off svg {
-  opacity: 0.4;
+.tab[aria-pressed='true'] {
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .cols {
@@ -723,6 +715,173 @@ body.update-ready #main {
   font-weight: 800;
 }
 
+/* Today and Week. */
+.totals {
+  margin: -6px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.sendback {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 60px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sendback svg {
+  width: 26px;
+  height: 26px;
+}
+
+.missed {
+  flex: none;
+  min-width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #b3261e;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.none-missed {
+  color: #18794e;
+}
+
+.none-missed svg {
+  width: 30px;
+  height: 30px;
+}
+
+/* Settings. */
+.setrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.setlabel {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.setlabel.ver {
+  color: var(--ink-soft);
+}
+
+.amount {
+  min-width: 92px;
+  text-align: center;
+  font-size: 19px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.level {
+  display: grid;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.level input {
+  width: 100%;
+  min-height: 60px;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-size: 20px;
+}
+
+.prefs .field input {
+  min-height: 60px;
+  font-size: 22px;
+}
+
+.stack {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* The four themes on one line. */
+.themes4 {
+  flex-wrap: nowrap;
+}
+
+.themes4 .opt {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 10px;
+  font-size: 17px;
+}
+
+.pickv {
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  width: 100%;
+  min-height: 60px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 3px solid var(--line);
+  background: #ffffff;
+}
+
+.tools {
+  display: grid;
+  gap: 10px;
+}
+
+.ask2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.fine2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.fine2 a {
+  color: var(--ink);
+}
+
+.opt.danger {
+  background: #b3261e;
+  color: #ffffff;
+}
+
+.opt.sound[aria-pressed='false'] svg {
+  opacity: 0.4;
+}
+
 .none {
   margin: 0;
   font-size: 18px;
@@ -749,13 +908,6 @@ body.update-ready #main {
   flex: 1 1 320px;
 }
 
-.foot a {
-  min-height: 48px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--ink);
-}
-
 @media (orientation: portrait) {
   .top {
     gap: 10px;
@@ -772,6 +924,11 @@ body.update-ready #main {
 
   .cols {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Boxes sit together at the top instead of spreading down the screen. */
+  .parents .cols {
+    align-content: start;
   }
 }
 
@@ -1589,25 +1746,25 @@ button.score {
 
   /* Parents: each boy keeps half the screen and his own list scrolls, so both names and Add buttons stay in view. */
   /* A short list takes only the room it needs; two long lists share the screen equally. */
-  .parents .cols {
+  .parents[data-page='tasks'] .cols {
     grid-template-rows: minmax(0, max-content) minmax(0, max-content);
     align-items: stretch;
     overflow: hidden;
   }
 
-  .parents .box {
+  .parents[data-page='tasks'] .box {
     min-height: 0;
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .parents .rows {
+  .parents[data-page='tasks'] .rows {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
   }
 
-  .parents .rows::-webkit-scrollbar {
+  .parents[data-page='tasks'] .rows::-webkit-scrollbar {
     display: none;
   }
 }
