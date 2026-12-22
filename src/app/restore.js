@@ -39,9 +39,9 @@ export function describeBackup({ state: next, savedAt }) {
   const year = !at || at.getFullYear() === new Date().getFullYear() ? '' : ` ${at.getFullYear()}`; // only for another year
   const when = at ? `Saved ${dayText(dayKey(at, 0))}${year}, ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ` : '';
   const names = Object.values(next.kids)
-    .map((who) => `${who.name}: ${plural(who.stars, 'star')}`)
+    .map((who) => `${who.name}: ${plural(who.stars, 'star')}`.replaceAll(' ', '\u00a0')) // a name stays with its stars on one line
     .join(' · ');
-  return `${when}${names} · ${plural(next.tasks.length, 'task')}`;
+  return `${when}${names} · ${plural(next.tasks.length, 'task').replace(' ', '\u00a0')}`;
 }
 
 // Replaces everything on this iPad with a checked backup, then starts the app again. `pin` is the PIN this

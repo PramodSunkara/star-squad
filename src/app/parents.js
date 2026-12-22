@@ -22,11 +22,12 @@ import {
   isAway,
   doneToday,
   sendBack,
+  addTask,
   weekReport,
   levelOf,
   starsToNext,
 } from './model.js';
-import { picOf, startWait } from './home.js';
+import { picOf, startWait, missingSets } from './home.js';
 import { checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
 import { buildSettings } from './settings.js';
@@ -38,7 +39,7 @@ const PAGES = [
   ['settings', 'Settings'],
 ];
 const HINTS = {
-  tasks: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, add a photo or delete.',
+  tasks: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, move, add a photo or delete.',
   today: 'Send back: he does it again and keeps its stars. Not today: off his list for one day, days in a row kept.',
   week: 'The seven days before today. Only tasks that repeat are counted.',
   settings: 'Changes are saved as you make them.',
@@ -238,6 +239,14 @@ export function buildParents(ctx) {
       ...Object.entries(state.kids).map(([id, who]) => {
         // In the order of the day, as on the boy's own screen, under a heading for each routine.
         const tasks = allTasksOf(state, id);
+        // A whole ready-made routine in one tap, as on the big brother's own screen.
+        const sets = missingSets(id);
+        const addSet = (presets) => {
+          for (const preset of presets) addTask(state, id, preset, today);
+          ctx.save();
+          paint();
+          ctx.note(`Added ${presets.length} for ${who.name}`);
+        };
         return h(
           'section',
           { class: 'box' },
@@ -253,6 +262,27 @@ export function buildParents(ctx) {
               'Add',
             ),
           ),
+          sets.length
+            ? h(
+                'div',
+                { class: 'sets', role: 'group', 'aria-label': `Add a routine for ${who.name}` },
+                h('span', { class: 'lead', text: 'Add a routine' }),
+                ...sets.map(({ routine, presets }) =>
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: 'set press',
+                      'aria-label': `Add the ${routine.label} routine for ${who.name}: ${presets.length} ${presets.length === 1 ? 'task' : 'tasks'}`,
+                      art: ROUTINE_ICONS[routine.id],
+                      onclick: () => addSet(presets),
+                    },
+                    h('span', { text: routine.label }),
+                    h('span', { class: 'n', text: `+${presets.length}` }),
+                  ),
+                ),
+              )
+            : null,
           tasks.length
             ? h(
                 'ul',

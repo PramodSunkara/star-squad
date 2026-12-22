@@ -94,6 +94,7 @@ function cleanTask(raw, kidIds, ids) {
     voice: false,
     created: isDay(raw.created) ? raw.created : '2000-01-01',
     doneDay: repeat === 'once' && isDay(raw.doneDay) ? raw.doneDay : null,
+    late: isDay(raw.late) ? raw.late : null,
     off: Array.isArray(raw.off) ? [...new Set(raw.off.filter(isDay))].sort().slice(-STREAK_DAYS) : [],
     order: whole(raw.order, 1, 2_000_000_000, Number(raw.id.slice(1))),
   };

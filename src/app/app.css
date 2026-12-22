@@ -151,6 +151,16 @@ body.update-ready #main {
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
+/* Add or edit a task: the form needs the whole screen for its Add button, so the Update button steps out
+   and waits until he is back. */
+body.update-ready[data-screen='add'] #main {
+  padding-bottom: 0;
+}
+
+body[data-screen='add'] #update.show {
+  transform: translateY(140%);
+}
+
 /* ---------- setup and the PIN ---------- */
 
 .setup {
@@ -1073,17 +1083,19 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
 
 /* Everything done and nothing left to add: a picture fills the free half, above the Done line. */
 .later > .rest {
-  flex: 1 0 auto;
+  flex: 1 0 0;
+  min-height: 376px; /* the card and a little air: a lower window scrolls instead of covering the Done line */
+  container-type: size;
   display: grid;
   place-items: center;
-  padding: 8px 0;
 }
 
-/* Side by side with the "All done!" card: the same size, on the same line. That card sits under the routine
-   line (60px and a 12px gap); this one sits above the Done line (72px and a 16px gap). */
+/* Side by side with the "All done!" card: the same size, on the same line. That card is centred under the
+   routine line (60px and a 12px gap); this one is centred above the Done line (72px and a 16px gap), so it
+   comes down by half the difference, or by as much as a low window leaves above the Done line. */
 @media (orientation: landscape) {
-  .later > .rest {
-    padding: calc(60px + 12px + 72px + 16px) 0 0;
+  .restcard {
+    transform: translateY(clamp(0px, 50cqh - 172px, 80px));
   }
 }
 
@@ -1099,6 +1111,45 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
   box-shadow:
     0 3px 0 color-mix(in srgb, var(--ink) 10%, transparent),
     0 16px 30px -14px color-mix(in srgb, var(--ink) 45%, transparent);
+}
+
+/* The empty home of a boy who cannot add tasks himself: a small line for his parent. */
+.alldone p.sub {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+/* Parents, Tasks: whole routines to add, under a boy's name. */
+.box > .sets {
+  gap: 8px 10px;
+}
+
+.box > .sets .lead {
+  flex: 0 0 100%;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.box > .sets .set {
+  min-height: 48px;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  background: var(--soft);
+  box-shadow: none;
+  font-size: 17px;
+}
+
+.box > .sets .set svg {
+  width: 26px;
+  height: 26px;
+}
+
+.box > .sets .set .n {
+  min-width: 34px;
+  padding: 2px 6px;
+  font-size: 16px;
 }
 
 .restcard p {

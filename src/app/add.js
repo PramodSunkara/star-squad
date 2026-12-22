@@ -457,19 +457,24 @@ export function buildAdd(ctx) {
       leave();
       return;
     }
-    const [task] = (forBoth ? Object.keys(state.kids) : [kidId]).map((id) => {
+    // "For both" leaves out a brother who has this ready-made task already: he would get it twice.
+    const hasIt = (id) => form.preset != null && state.tasks.some((item) => item.kid === id && item.preset === form.preset && !isOver(item));
+    const others = forBoth ? Object.keys(state.kids).filter((id) => id !== kidId) : [];
+    const skipped = others.filter(hasIt);
+    const [task] = [kidId, ...others.filter((id) => !skipped.includes(id))].map((id) => {
       const added = addTask(state, id, { ...form, name: text }, today);
       if (form.stars != null && form.stars !== usual) added.stars = form.stars;
       return added;
     });
-    const forWhom = forBoth ? ' for both' : '';
+    const forWhom = !forBoth ? '' : skipped.length ? ` for ${who.name}` : ' for both';
+    const already = skipped.length ? `. ${state.kids[skipped[0]].name} has it already` : '';
     ctx.save();
     name.value = '';
     form = blank();
     forBoth = false;
     paintTiles();
     refresh();
-    ctx.note(isForDay(task, today) ? `Added${forWhom}` : `Added${forWhom}, for ${repeatText(task)}`);
+    ctx.note(`${isForDay(task, today) ? `Added${forWhom}` : `Added${forWhom}, for ${repeatText(task)}`}${already}`);
   }
 
   if (editing) name.value = editing.name;
@@ -507,12 +512,13 @@ export function buildAdd(ctx) {
       { class: 'bar' },
       h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: back }),
       h('h1', { text: editing ? 'Edit task' : 'Add a task' }),
-      h('span', { class: 'for' }, h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), brother, whose),
+      // Both emblems stand in the order of the two names.
+      h('span', { class: 'for' }, ...(kidId === 'big' ? [h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), brother] : [brother, h('span', { class: 'emblem', art: EMBLEMS[who.theme] })]), whose),
     ),
     h(
       'div',
       { class: 'cols' },
-      editing ? h('section', { class: 'box' }, h('h2', { text: 'Photo and voice' }), extras) : h('section', { class: 'box' }, h('h2', { text: 'Pick a task' }), tiles),
+      editing ? h('section', { class: 'box' }, h('h2', { text: 'Photo, voice and place' }), extras) : h('section', { class: 'box' }, h('h2', { text: 'Pick a task' }), tiles),
       h(
         'section',
         { class: 'box own' },

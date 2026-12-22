@@ -276,10 +276,15 @@ function buildCard(task, isNext) {
 
 // Things to add, under the tasks still to do: a whole routine in one tap, or one ready-made task.
 // The ready-made tasks this boy does not have yet.
-function missingPresets() {
-  const { state } = ctx;
-  const have = new Set(state.tasks.filter((task) => task.kid === state.active && !isOver(task)).map((task) => task.preset));
+function missingPresets(kidId = ctx.state.active) {
+  const have = new Set(ctx.state.tasks.filter((task) => task.kid === kidId && !isOver(task)).map((task) => task.preset));
   return PRESETS.filter((preset) => !have.has(preset.preset));
+}
+
+// The routines with ready-made tasks he does not have yet: [{ routine, presets }]. One tap adds a whole set.
+export function missingSets(kidId = ctx.state.active) {
+  const missing = missingPresets(kidId);
+  return ROUTINES.map((routine) => ({ routine, presets: missing.filter((preset) => preset.routine === routine.id) })).filter((set) => set.presets.length);
 }
 
 // Everything is done and there is nothing left to offer: his own emblem, bobbing, fills the free half.
@@ -299,9 +304,7 @@ function buildMore() {
   const { state } = ctx;
   if (!MAY_ADD[state.active]) return [];
   const missing = missingPresets();
-  const sets = ROUTINES.map((routine) => ({ routine, presets: missing.filter((preset) => preset.routine === routine.id) })).filter(
-    (set) => set.presets.length,
-  );
+  const sets = missingSets();
   const groups = [];
   if (sets.length) {
     groups.push(
@@ -419,8 +422,10 @@ export function buildHome() {
       h('div', { class: 'group' }, h('h3', { art: ROUTINE_ICONS[group.id] }, group.label), h('div', { class: 'tiles' }, ...tasks.map((task) => buildCard(task, false)))),
     );
   }
+  // Everything done and no ready-made task left to offer: the picture stands alone above the Done line, on
+  // one line with "All done!". His own task is still one tap away, on the "+" at the top.
   if (all.length && !next && (!MAY_ADD[state.active] || !missingPresets().length)) later.append(buildRest());
-  later.append(...buildMore());
+  else later.append(...buildMore());
   const doneLine = buildDoneLine(finished, log);
   if (doneLine) later.append(doneLine);
 
@@ -430,7 +435,12 @@ export function buildHome() {
     now = h(
       'section',
       { class: 'now solo' },
-      h('div', { class: 'swipe next alldone' }, h('div', { class: 'card' }, h('p', { text: 'No tasks today' }))),
+      h(
+        'div',
+        { class: 'swipe next alldone' },
+        // A boy who cannot add them himself: the line is for the parent who looks at his empty screen.
+        h('div', { class: 'card' }, h('p', { text: 'No tasks today' }), MAY_ADD[state.active] ? null : h('p', { class: 'sub', text: 'A parent adds tasks: tap the lock' })),
+      ),
     );
   } else {
     // With everything done, the last routine's full strip stays above the card.
@@ -449,7 +459,8 @@ export function buildHome() {
         : h('div', { class: 'swipe next alldone' }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }))),
     );
   }
-  return h('main', { id: 'main', class: 'home' }, now, later);
+  // No tasks and nothing to offer beside them: the one card stands in the middle of the screen.
+  return h('main', { id: 'main', class: all.length || later.childElementCount ? 'home' : 'home solo' }, now, later);
 }
 
 // The list of small cards stays where the boy scrolled it: drawn afresh at the top, other cards would stand

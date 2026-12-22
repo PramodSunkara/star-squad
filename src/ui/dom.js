@@ -33,7 +33,8 @@ export function transition(update) {
 }
 
 // A sheet that opens under a tapping finger: its buttons do nothing until the tapping has paused,
-// so a run of taps meant for what was there before does not answer it unseen.
+// so a run of taps meant for what was there before does not answer it unseen. Answers a function that
+// says whether the tapping has paused, for a sheet that also closes by a tap on its dim layer.
 export function guardSheet(el, back, first = 800, pause = 650) {
   let until = performance.now() + first;
   const down = () => {
@@ -51,6 +52,7 @@ export function guardSheet(el, back, first = 800, pause = 650) {
     },
     true,
   );
+  return () => performance.now() >= until;
 }
 
 // A closed sheet's dim layer stays a moment longer, unseen, and swallows taps until the tapping pauses:

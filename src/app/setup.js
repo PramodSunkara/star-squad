@@ -63,7 +63,12 @@ export function buildSetup(ctx) {
         field('big', 'Big brother', 'next'),
         field('little', 'Little brother', 'done'),
         next,
-        h('button', { type: 'button', class: 'opt press', art: UI.open, onclick: () => chooseBackup(ctx, (found) => transition(() => showBackup(found))) }, 'Restore a backup'),
+        h('button', { type: 'button', class: 'opt press', art: UI.open, onclick: () => {
+          // The names typed so far are still there after Back.
+          names.big = typed('big');
+          names.little = typed('little');
+          chooseBackup(ctx, (found) => transition(() => showBackup(found)));
+        } }, 'Restore a backup'),
         fine,
       ),
     );
@@ -104,7 +109,11 @@ export function buildSetup(ctx) {
         }
         if (found) {
           keepData();
-          await applyBackup(ctx, found, await makePin(pin)); // starts the app again
+          // Starts the app again. If the iPad could not save it, the PIN is asked once more.
+          if (!(await applyBackup(ctx, found, await makePin(pin)))) {
+            first = null;
+            pad.ask({ title: 'Parents: choose a PIN', text: 'Could not save. Try again.', shake: true });
+          }
           return;
         }
         state.pin = await makePin(pin);

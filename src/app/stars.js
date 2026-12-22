@@ -34,7 +34,7 @@ function showSticker(ctx, who, sticker) {
     setTimeout(() => el.remove(), 450);
     shield(back);
   };
-  const back = h('div', { class: 'sheet-back', onclick: close });
+  const back = h('div', { class: 'sheet-back' });
   const el = h(
     'div',
     { class: 'sheet cheer', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${name} sticker` },
@@ -43,7 +43,9 @@ function showSticker(ctx, who, sticker) {
     h('button', { type: 'button', class: 'done-btn press', art: UI.check, onclick: close }, 'OK'),
   );
   $('app').append(back, el);
-  guardSheet(el, back);
+  // A second quick tap on the sticker lands on the dim layer: it must not close what the first one opened.
+  const settled = guardSheet(el, back);
+  back.addEventListener('click', () => settled() && close());
   el.getBoundingClientRect(); // so it slides up from below instead of just appearing
   back.classList.add('open');
   el.classList.add('open');

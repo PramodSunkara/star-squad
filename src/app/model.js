@@ -181,6 +181,7 @@ export function addTask(state, kidId, fields, day) {
     created: day,
     doneDay: null, // for a one-off task: the day it was finished
     off: [], // days a parent took it off the list ("Not today")
+    late: null, // the day its timer ran out before it was finished: no on-time bonus that day
     order: state.nextId, // its place among the tasks of its routine; a parent can move it
   };
   state.nextId += 1;
@@ -254,12 +255,17 @@ export function moveTask(state, task, by) {
 
 // "Not today": a parent takes an unfinished task off today's list. That day then counts neither for nor
 // against its routine's days in a row. Taking away a boy's last unfinished task can finish the day for both.
-export function skipToday(state, task, day) {
+export function skipToday(state, task, day, rand = Math.random) {
   if (!isForDay(task, day) || isDone(state, task, day)) return false;
   task.off = [...(task.off ?? []), day].sort().slice(-STREAK_DAYS);
   if (state.timers[task.kid]?.taskId === task.id) state.timers[task.kid] = null;
   if (state.picked[task.kid]?.taskId === task.id) state.picked[task.kid] = null;
   syncDay(state, day);
+  // The rest of its routine is done already: its fun break waits for him, as if his last tick had finished it.
+  if (routineDone(state, task.kid, task.routine, day) && !state.treats[day]?.[task.kid]?.[task.routine]) {
+    const treat = giveTreat(state, task.kid, task.routine, day, rand);
+    ((state.cheers ??= {})[task.kid] ??= []).push({ kind: treat.kind, id: treat.id, day });
+  }
   giveTeam(state, day, []);
   return true;
 }
@@ -384,10 +390,17 @@ export function repeatText(task) {
 // The end time is stored, not a running count, so a timer survives the app being closed.
 export function startTimer(state, task, day, now) {
   const total = task.minutes * 60_000;
-  state.timers[task.kid] = { taskId: task.id, day, total, endsAt: now + total, warned: false, ended: false, late: false };
+  // A timer that already ran out today is late from the start: stopping it and starting again wins no bonus.
+  state.timers[task.kid] = { taskId: task.id, day, total, endsAt: now + total, warned: false, ended: false, late: task.late === day };
 }
 
-export function stopTimer(state, kidId) {
+// "Not yet" and the back arrow. A timer stopped after its time was up leaves its mark on the task for that day.
+export function stopTimer(state, kidId, now = Date.now()) {
+  const timer = state.timers[kidId];
+  if (timer && (timer.late || timer.ended || now >= timer.endsAt)) {
+    const task = state.tasks.find((item) => item.id === timer.taskId);
+    if (task) task.late = timer.day;
+  }
   state.timers[kidId] = null;
 }
 
@@ -521,7 +534,11 @@ export function wasAway(state, day) {
 export function setAway(state, on, day) {
   const list = (state.away ??= []);
   const open = isAway(state) ? list.at(-1) : null;
-  if (on && !open) list.push({ from: day, to: null });
+  // Switched on again on the day it was switched off: the same time away goes on.
+  if (on && !open) {
+    if (list.at(-1)?.to === day) list.at(-1).to = null;
+    else list.push({ from: day, to: null });
+  }
   if (!on && open) open.to = day < open.from ? open.from : day;
   if (list.length > AWAY_MAX) list.splice(0, list.length - AWAY_MAX);
 }

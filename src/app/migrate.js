@@ -42,6 +42,7 @@ const MIGRATIONS = {
   4: (state) => {
     for (const task of state.tasks) {
       task.off = [];
+      task.late = null;
       task.order = Number(task.id.slice(1));
     }
     state.away = [];
