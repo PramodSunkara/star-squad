@@ -37,10 +37,14 @@ let undoTimer;
 const shown = {}; // the star count on screen, which trails the real one while a star is flying
 let cheer = null; // the cheer on screen now: { el, back, item }
 let held = false; // "Did you finish?" is open: cheers wait behind it
-let waits = []; // spots where a tap does nothing for now: { x, y, until }; x == null means anywhere on the screen
+let waits = []; // spots where a tap does nothing for now: { x, y, box, until }; x == null means anywhere on the screen
 
 const CALM_MS = 650;
 const NEAR = 80; // px: a tap this close to an earlier one is the same run of taps
+
+// A button can be wider than that (a small card's tick is 154 px wide), and a second tap on its other end is
+// the same run of taps too. So the place the tapped button filled waits as well, whatever slides into it.
+const inBox = (at, box) => Boolean(box) && at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
 
 // Where a tap landed; null for a key press or anything else without a place.
 const placeOf = (e) => (e && (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : null);
@@ -52,14 +56,15 @@ function tooSoon(e) {
   const now = performance.now();
   const at = placeOf(e);
   waits = waits.filter((wait) => wait.until > now);
-  const near = waits.filter((wait) => wait.x == null || !at || Math.hypot(at.x - wait.x, at.y - wait.y) <= NEAR);
+  const near = waits.filter((wait) => wait.x == null || !at || Math.hypot(at.x - wait.x, at.y - wait.y) <= NEAR || inBox(at, wait.box));
   for (const wait of near) wait.until = now + CALM_MS;
   return near.length > 0;
 }
 
 export function startWait(e) {
   const at = placeOf(e);
-  waits.push({ x: at?.x ?? null, y: at?.y ?? null, until: performance.now() + CALM_MS });
+  const box = at ? (e.target?.closest?.('button')?.getBoundingClientRect() ?? null) : null;
+  waits.push({ x: at?.x ?? null, y: at?.y ?? null, box, until: performance.now() + CALM_MS });
 }
 
 // Every press near a waiting spot keeps it waiting, also one that lands on nothing because the old card is
