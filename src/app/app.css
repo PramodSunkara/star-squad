@@ -838,6 +838,14 @@ body.update-ready #main {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* each theme's emblem sits on a white disc, so the red car shows on the chosen red chip too */
+.themes4 .opt svg {
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
 .themes4 .opt {
   min-width: 0;
   justify-content: center;
@@ -871,6 +879,19 @@ body.update-ready #main {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23231a5c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     no-repeat right 14px center / 24px;
   text-overflow: ellipsis;
+}
+
+/* the arrow takes each theme's ink colour (a picture in CSS cannot read a variable) */
+[data-theme='cars'] .pickv {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%2314213d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+[data-theme='dinos'] .pickv {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23123524' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+[data-theme='animals'] .pickv {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%233b2410' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 .tools {
