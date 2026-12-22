@@ -186,3 +186,17 @@ One line per decision, newest last.
 - 2026-12-22: My test mistake, no fault in the app: a state I wrote by hand into the Browser pane's storage with a task that had no routine stopped the home screen. The app cannot make such a task, and Restore turns one into an Anytime task (`cleanTask` in `src/app/backup.js`).
 - 2026-12-22: Round 8, big-brother tester: VERDICT CLEAN (80 runs of honest use after a pick, 40 of 40 quick flicks on the big card, a 40-task list scrolled and ticked to its end).
 - 2026-12-22: Round 8 result: parent, little brother and big brother clean; critic 1 (minor, look), fixed. Round 9 follows for the critic and the two brother testers; the parent tester is not asked again, as nothing in its area changed since its clean round.
+- 2026-12-22: Round 9 (short: the critic and the two brother testers, on the one change of round 8): all three VERDICT CLEAN. Stages 3 and 4 are approved by all four reviewers (the parent tester's last clean round was round 8; nothing in its area changed after it). Notes kept on purpose:
+  - Just past the limit (21 to 25 px of room left) the list stays that far down and its first heading is partly cut, as after scrolling there by hand.
+  - After Undo of the tick that made the list fit, the card that came back can stand below the edge until he scrolls.
+  - Turning the iPad does not draw the home screen again, so a list that then fits can stay up to 20 px down until the next tick.
+- 2026-12-22: Stage 5, security checklist (plan section 7), checked on the code and the built files:
+  - No outside requests at runtime: the only `fetch` in the app loads its own sound files; the policy on both built pages allows the app's own files only (`connect-src 'self'`). The three outside addresses inside the built files are text inside the GSAP library and the SVG namespace, not requests.
+  - Text is never rendered as HTML: the three places that insert markup (`src/main.js`, `src/ui/dom.js`, `src/app/home.js`) take fixed artwork from `src/ui/art.js` only.
+  - All four packages pinned exact, lockfile present, both audits run on every deploy, Dependabot alerts on (the GitHub API answers 204).
+  - All five Actions pinned to commit SHAs; `contents: read` for the build, `pages: write` and `id-token: write` for the deploy job only.
+  - Restore: size limit 30 MB, structure and every field cleaned, photos and voices only if they decode.
+  - The boys' names: 0 hits in the 47 tracked files, in every commit message and diff of the history, and in the built site (names read from the plan by script, never printed). Commit authors use the GitHub no-reply address only. No photos or secrets in the repo.
+  - The PIN is salted and hashed (PBKDF2, SHA-256); Settings says "The PIN keeps children out. It is not strong security."
+  - `npm audit --omit=dev`: 0 vulnerabilities. Build-only tools: the same 4 moderate warnings as on 2026-12-20 (glob and minimatch under workbox-build); the only offered fix is a forced, breaking one. Left as it is.
+- 2026-12-22: Stage 5, performance, code side: every CSS transition and keyframe and every GSAP tween animates transform or opacity only. The frame rate on the real iPad is UNVERIFIED.
