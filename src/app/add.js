@@ -257,6 +257,12 @@ export function buildAdd(ctx) {
     onkeydown: (e) => e.key === 'Enter' && name.blur(),
   });
   const save = h('button', { type: 'button', class: 'go press', art: editing ? UI.check : UI.plus, onclick: submit }, editing ? 'Save' : 'Add');
+  // The iPad's calendar also offers days that cannot be planned, and the field shows one until it is left.
+  // A press on Add makes the field lose focus first, which puts the earlier day back: so the press itself
+  // notes what the field showed, and Add then refuses instead of saving a day that was not on screen.
+  const unplannable = () => form.repeat === 'once' && Boolean(dayInput.value) && !planDay(dayInput.value, today);
+  let refusedDay = false;
+  save.addEventListener('pointerdown', () => (refusedDay = unplannable()));
   const pictures = h('div', { class: 'opts pictures', role: 'group', 'aria-label': 'Picture' });
   const routines = h('div', { class: 'opts when', role: 'group', 'aria-label': 'When' });
   const repeats = h('div', { class: 'opts', role: 'group', 'aria-label': 'How often' });
@@ -390,9 +396,9 @@ export function buildAdd(ctx) {
   function submit() {
     const text = cleanText(name.value, TASK_NAME_MAX);
     if (!text || (form.repeat === 'days' && !form.days.size)) return;
-    // The iPad's calendar also offers days that cannot be planned, and the field keeps showing one until it is
-    // left. Nothing is saved for a day other than the one on screen: say so, and show the day chosen before.
-    if (form.repeat === 'once' && dayInput.value && !planDay(dayInput.value, today)) {
+    // Nothing is saved for a day other than the one that was on screen: say so, and show the day chosen before.
+    if (refusedDay || unplannable()) {
+      refusedDay = false;
       ctx.note('Pick a day in the next 3 months');
       refresh();
       return;

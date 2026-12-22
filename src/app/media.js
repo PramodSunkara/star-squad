@@ -192,13 +192,23 @@ export async function exportAll() {
   return out;
 }
 
-// Replaces every photo and voice with the ones from a checked backup.
+// Replaces every photo and voice with the ones from a checked backup. Everything is decoded before anything
+// is removed. Answers the ones that could not be stored (the iPad is full), as [{ taskId, kind }].
 export async function importAll(media) {
-  await removeAll();
+  const ready = [];
   for (const [taskId, mine] of Object.entries(media)) {
     for (const kind of ['photo', 'voice']) {
-      if (!mine[kind]) continue;
-      await setMedia(kind, taskId, fromDataUrl(mine[kind]));
+      if (mine[kind]) ready.push({ taskId, kind, blob: fromDataUrl(mine[kind]) });
     }
   }
+  await removeAll();
+  const failed = [];
+  for (const { taskId, kind, blob } of ready) {
+    try {
+      await setMedia(kind, taskId, blob);
+    } catch {
+      failed.push({ taskId, kind });
+    }
+  }
+  return failed;
 }

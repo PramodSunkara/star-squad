@@ -23,8 +23,15 @@ export const BACKUP_MAX_BYTES = 30_000_000;
 const TASKS_MAX = 500;
 const PHOTO_MAX_CHARS = 800_000;
 const VOICE_MAX_CHARS = 2_000_000;
-const PHOTO_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
-const VOICE_URL = /^data:audio\/[a-z0-9.+-]+(;codecs=[a-z0-9.,]+)?;base64,[A-Za-z0-9+/]+=*$/;
+const PHOTO_HEAD = /^data:image\/jpeg;base64,/;
+const VOICE_HEAD = /^data:audio\/[a-z0-9.+-]+(;codecs=[a-z0-9.,]+)?;base64,/;
+// Only text that really decodes: whole groups of four letters, the last one padded with at most two "=".
+const decodes = (text) => text.length > 0 && text.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(text);
+function holds(text, head, most) {
+  if (typeof text !== 'string' || text.length > most) return false;
+  const start = head.exec(text);
+  return Boolean(start) && decodes(text.slice(start[0].length));
+}
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const whole = (value, min, max, fallback) => (Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback);
@@ -175,8 +182,8 @@ export function readBackup(text) {
     const mine = given[task.id];
     if (!isObject(mine)) continue;
     const kept = {};
-    if (typeof mine.photo === 'string' && mine.photo.length <= PHOTO_MAX_CHARS && PHOTO_URL.test(mine.photo)) kept.photo = mine.photo;
-    if (typeof mine.voice === 'string' && mine.voice.length <= VOICE_MAX_CHARS && VOICE_URL.test(mine.voice)) kept.voice = mine.voice;
+    if (holds(mine.photo, PHOTO_HEAD, PHOTO_MAX_CHARS)) kept.photo = mine.photo;
+    if (holds(mine.voice, VOICE_HEAD, VOICE_MAX_CHARS)) kept.voice = mine.voice;
     task.photo = Boolean(kept.photo);
     task.voice = Boolean(kept.voice);
     if (kept.photo || kept.voice) media[task.id] = kept;

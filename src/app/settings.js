@@ -2,7 +2,7 @@
 // the voice, the Sound switch, the PIN, Back up and Restore.
 import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, cleanSettings, cleanText, dayText } from './model.js';
+import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, cleanSettings, cleanText, dayText, levelOf } from './model.js';
 import { makeBackup, readBackup, BACKUP_MAX_BYTES } from './backup.js';
 import { makePin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
@@ -58,6 +58,8 @@ export function buildSettings(ctx, redraw, retheme) {
     const clean = cleanSettings({ ...settings, levels: levelInputs.map((input) => Number(input.value)), levelStep: Number(stepInput.value) });
     settings.levels = clean.levels;
     settings.levelStep = clean.levelStep;
+    // New numbers are not a level-up: nothing is celebrated now, and the next level a boy really reaches is.
+    for (const who of Object.values(state.kids)) who.topLevel = levelOf(who.stars, settings).level;
     levelInputs.forEach((input, i) => (input.value = String(clean.levels[i])));
     stepInput.value = String(clean.levelStep);
     saved();
@@ -294,10 +296,12 @@ export function buildSettings(ctx, redraw, retheme) {
     }
   }
 
+  // The chooser sits on the page while it is open, like the photo chooser: the iPad then tells it what was picked.
   function pickBackup() {
-    const input = h('input', { type: 'file', accept: 'application/json,.json' });
+    const input = h('input', { type: 'file', accept: 'application/json,.json', hidden: '' });
     input.addEventListener('change', async () => {
       const file = input.files?.[0];
+      input.remove();
       if (!file) return;
       try {
         if (file.size > BACKUP_MAX_BYTES) throw new Error('This file is too big to be a backup.');
@@ -306,23 +310,37 @@ export function buildSettings(ctx, redraw, retheme) {
         ctx.note(error?.message || 'This file is not a Star Squad backup.');
       }
     });
+    input.addEventListener('cancel', () => input.remove());
+    document.body.append(input);
     input.click();
   }
 
   async function restore({ state: next, media: files }) {
-    try {
-      next.pin = state.pin; // the PIN on this iPad stays
-      const before = ctx.state;
-      ctx.state = next;
-      if (!(await ctx.save())) {
-        ctx.state = before;
-        return;
-      }
-      await media.importAll(files);
-      location.reload();
-    } catch {
-      ctx.note('The backup could not be restored');
+    const before = ctx.state;
+    next.pin = state.pin; // the PIN on this iPad stays
+    ctx.state = next;
+    if (!(await ctx.save())) {
+      ctx.state = before; // nothing was replaced
+      return;
     }
+    // From here the tasks and stars are the backup's, so the page starts again whatever happens to the pictures.
+    let failed;
+    try {
+      failed = await media.importAll(files);
+    } catch {
+      failed = Object.entries(files).flatMap(([taskId, mine]) => Object.keys(mine).map((kind) => ({ taskId, kind })));
+    }
+    if (failed.length) {
+      // A task whose photo or voice could not be stored goes back to its picture and the iPad's voice.
+      for (const { taskId, kind } of failed) {
+        const task = next.tasks.find((item) => item.id === taskId);
+        if (task) task[kind] = false;
+      }
+      await ctx.save();
+      ctx.note('Restored. Some photos or voices could not be saved.');
+      await new Promise((done) => setTimeout(done, 2600));
+    }
+    location.reload();
   }
 
   const base = import.meta.env.BASE_URL;

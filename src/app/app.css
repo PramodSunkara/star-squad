@@ -819,6 +819,12 @@ body.update-ready #main {
   font-size: 22px;
 }
 
+/* One column that never grows wider than its place, whatever is inside. */
+.stack,
+.prefs {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .stack {
   display: grid;
   align-content: start;
@@ -826,29 +832,45 @@ body.update-ready #main {
   min-width: 0;
 }
 
-/* The four themes on one line. */
+/* The four themes: two by two beside the other column, four across when the box has the whole width. */
 .themes4 {
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .themes4 .opt {
-  flex: 1 1 auto;
   min-width: 0;
+  justify-content: center;
   padding: 0 10px;
-  font-size: 17px;
 }
 
+@media (orientation: portrait) {
+  .themes4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .themes4 .opt {
+    font-size: 17px;
+  }
+}
+
+/* The iPad draws its own small menu button unless it is told not to, so the arrow is drawn here. */
 .pickv {
+  -webkit-appearance: none;
+  appearance: none;
   font: inherit;
   font-size: 20px;
   font-weight: 700;
   color: var(--ink);
   width: 100%;
-  min-height: 60px;
-  padding: 0 16px;
+  height: 60px;
+  padding: 0 48px 0 16px;
   border-radius: 20px;
   border: 3px solid var(--line);
-  background: #ffffff;
+  background: #ffffff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23231a5c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 24px;
+  text-overflow: ellipsis;
 }
 
 .tools {

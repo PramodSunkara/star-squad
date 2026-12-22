@@ -57,7 +57,7 @@ function tooSoon(e) {
   return true;
 }
 
-function startWait(e) {
+export function startWait(e) {
   calm = performance.now() + CALM_MS;
   spot = placeOf(e);
 }

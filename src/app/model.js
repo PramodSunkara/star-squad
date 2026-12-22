@@ -639,7 +639,8 @@ export function cleanSettings(raw = {}) {
   const given = Array.isArray(raw.levels) ? raw.levels : base.levels;
   for (let i = 0; i < LEVELS; i += 1) {
     const least = i ? levels[i - 1] + 5 : 5;
-    levels.push(whole(given[i], least, 5000, Math.max(least, base.levels[i])));
+    // Each level leaves room for the ones after it, so they still rise at the top limit.
+    levels.push(whole(given[i], least, 5000 - (LEVELS - 1 - i) * 5, Math.max(least, base.levels[i])));
   }
   const voice = raw.voice ?? {};
   return {

@@ -18,7 +18,7 @@ import {
   levelOf,
   starsToNext,
 } from './model.js';
-import { picOf } from './home.js';
+import { picOf, startWait } from './home.js';
 import { checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
 import { buildSettings } from './settings.js';
@@ -31,7 +31,7 @@ const PAGES = [
 ];
 const HINTS = {
   tasks: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, add a photo or delete.',
-  today: 'Send back puts a task on the list again. No stars are taken away: its star counts once it is done again.',
+  today: 'Send back puts a task on his list again. He keeps its stars.',
   week: 'The seven days before today. Only tasks that repeat are counted.',
   settings: 'Changes are saved as you make them.',
 };
@@ -108,8 +108,9 @@ export function buildParents(ctx) {
                         class: 'sendback press',
                         art: UI.redo,
                         'aria-label': `Send back ${task.name}`,
-                        onclick: () => {
+                        onclick: (e) => {
                           if (!sendBack(state, task, today)) return;
+                          startWait(e); // the next row slides under the finger: a second tap there does nothing
                           ctx.save();
                           ctx.note(`Sent back to ${who.name}`);
                           paintToday();
