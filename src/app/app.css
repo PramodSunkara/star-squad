@@ -1057,6 +1057,11 @@ body.update-ready #main {
 /* A small card can be tapped or dragged left to become the big card. */
 .tile .card {
   cursor: pointer;
+  height: 100%; /* cards in one row are the same height, so their checks line up */
+}
+
+[data-kid='little'] .tile .card {
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 /* The star count opens "My stars". */
@@ -1403,7 +1408,10 @@ button.score {
 }
 
 .teamrow .plus.got {
-  color: var(--ink);
+  padding: 4px 16px 4px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .themes {
@@ -1455,8 +1463,8 @@ button.score {
 
 .slot.empty {
   background: none;
-  box-shadow: inset 0 0 0 3px var(--line);
-  color: var(--line);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ink-soft) 45%, transparent);
+  color: color-mix(in srgb, var(--ink-soft) 70%, transparent);
   font-size: 30px;
   font-weight: 800;
 }
@@ -1534,5 +1542,32 @@ button.score {
 @media (orientation: portrait) {
   .book {
     grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  /* Edit a task: the details and Save come first, photo and voice below. */
+  .add.editing .cols > .own {
+    order: -1;
+  }
+
+  /* Parents: each boy keeps half the screen and his own list scrolls, so both names and Add buttons stay in view. */
+  .parents .cols {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .parents .box {
+    max-height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .parents .rows {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .parents .rows::-webkit-scrollbar {
+    display: none;
   }
 }

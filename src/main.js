@@ -27,7 +27,7 @@ const ctx = {
   // Every save also keeps today's streak record in step with what is done.
   save: () => {
     syncDay(ctx.state, ctx.today);
-    return save(ctx.state);
+    return save(ctx.state).catch(() => note('Could not save'));
   },
   go,
   note,
@@ -73,6 +73,7 @@ async function go(next, prepare) {
   media.stopVoice();
   prepare?.();
   screen = next === 'home' ? homeFor() : next;
+  if (screen === 'home') home.gather();
   await transition(render);
   if (screen === 'home') home.arrive();
 }
@@ -81,15 +82,19 @@ async function go(next, prepare) {
 async function finished(task, out, day) {
   const who = ctx.state.kids[task.kid];
   if (ctx.state.active === task.kid && (screen === 'timer' || screen === 'home')) {
+    home.queueCheers(task, out, day);
+    ctx.save();
     await go('home', () => home.holdBack(task.kid, out.earned));
     home.celebrate(task, out, day);
     return;
   }
   // His sticker, fun break or new level waits until he is back on his own screen.
-  home.queueCheers(task.kid, out);
+  home.queueCheers(task, out, day);
+  ctx.save();
   home.sync(task.kid);
-  home.sync(ctx.state.active);
   if (screen === 'home' || screen === 'timer') home.renderTop();
+  // The boy who is looking may have news of his own: the team bonus his brother just completed.
+  if (screen === 'home') home.tell();
   note(out.earned ? `${who.name}: ${out.earned} ${out.earned === 1 ? 'star' : 'stars'}` : `${who.name}: done`);
 }
 
@@ -109,6 +114,7 @@ function checkDay() {
   dropStaleTimers(ctx.state, now);
   prune(ctx.state, now);
   ctx.save();
+  media.sweep(ctx.state.tasks.map((task) => task.id));
   if (screen === 'home' || screen === 'timer' || screen === 'stars') go(screen === 'stars' ? 'stars' : 'home');
 }
 
@@ -133,9 +139,11 @@ async function start() {
   const stale = dropStaleTimers(ctx.state, ctx.today);
   if (prune(ctx.state, ctx.today) || stale) ctx.save();
   await media.loadAll();
+  media.sweep(ctx.state.tasks.map((task) => task.id));
   home.init(ctx);
   timer.init(ctx);
   screen = ctx.state.setupDone ? homeFor() : 'setup';
+  if (screen === 'home') home.gather();
   render();
   if (screen === 'home') home.arrive();
   document.addEventListener('visibilitychange', () => document.hidden || checkDay());

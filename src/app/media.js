@@ -42,6 +42,15 @@ export async function removeMedia(kind, taskId) {
   await dropMedia(kind, taskId);
 }
 
+// Drops photos and voices whose task is gone (a finished one-day task tidied away at the start of a new day).
+export async function sweep(taskIds) {
+  const live = new Set(taskIds);
+  for (const name of [...urls.keys()]) {
+    const [kind, taskId] = name.split(':');
+    if (!live.has(taskId)) await removeMedia(kind, taskId).catch(() => {});
+  }
+}
+
 export async function removeAll() {
   for (const name of [...urls.keys()]) forget(...name.split(':'));
   await clearMedia();
@@ -49,7 +58,8 @@ export async function removeAll() {
 
 /* ---------- photo ---------- */
 
-// Opens the iPad's own photo chooser (camera or library). Answers a small JPEG, or null if nothing was chosen.
+// Opens the iPad's own photo chooser (camera or library). Answers a small JPEG, null if nothing was chosen,
+// or false if the chosen file could not be read as a picture.
 export function choosePhoto() {
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -69,7 +79,7 @@ export function choosePhoto() {
       try {
         finish(await shrink(file));
       } catch {
-        finish(null);
+        finish(false); // chosen, but it could not be read
       }
     });
     input.addEventListener('cancel', () => finish(null));
@@ -99,18 +109,20 @@ async function shrink(file) {
 
 export const canRecord = () => Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
-// Starts recording from the microphone. Answers { done, stop }: `done` settles with the recording (or null),
-// `stop()` ends it early. The iPad asks for permission the first time.
+// Starts recording from the microphone. Answers { done, stop, cancel }: `done` settles with the recording
+// (or null), `stop()` ends it early and keeps it, `cancel()` ends it and throws it away.
+// The iPad asks for permission the first time.
 export async function record() {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const type = ['audio/mp4', 'audio/webm'].find((item) => MediaRecorder.isTypeSupported?.(item));
   const recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
   const parts = [];
+  let keep = true;
   recorder.addEventListener('dataavailable', (e) => e.data.size && parts.push(e.data));
   const done = new Promise((resolve) => {
     recorder.addEventListener('stop', () => {
       for (const track of stream.getTracks()) track.stop();
-      resolve(parts.length ? new Blob(parts, { type: (recorder.mimeType || type || 'audio/mp4').split(';')[0] }) : null);
+      resolve(keep && parts.length ? new Blob(parts, { type: (recorder.mimeType || type || 'audio/mp4').split(';')[0] }) : null);
     });
     recorder.addEventListener('error', () => {
       for (const track of stream.getTracks()) track.stop();
@@ -124,6 +136,10 @@ export async function record() {
     stop() {
       clearTimeout(timer);
       if (recorder.state !== 'inactive') recorder.stop();
+    },
+    cancel() {
+      keep = false;
+      this.stop();
     },
   };
 }

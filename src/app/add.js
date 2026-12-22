@@ -105,6 +105,7 @@ export function buildAdd(ctx) {
 
   const extras = h('div', { class: 'extras' });
   let recording = null; // the recording in progress
+  let starting = false; // Record was tapped and the microphone is not running yet
   let sure = false; // Delete was tapped once
 
   function paintExtras() {
@@ -124,6 +125,7 @@ export function buildAdd(ctx) {
           { class: 'opts' },
           button(hasPhoto ? 'Change photo' : 'Choose photo', UI.camera, async () => {
             const blob = await media.choosePhoto();
+            if (blob === false) ctx.note('That photo could not be used');
             if (!blob) return;
             try {
               await media.setMedia('photo', task.id, blob);
@@ -144,16 +146,16 @@ export function buildAdd(ctx) {
             : null,
         ),
       ),
-      h('h3', { text: 'Your voice saying the task' }),
+      h('h3', { text: 'Your voice saying the task (up to 8 seconds)' }),
       media.canRecord()
         ? h(
             'div',
             { class: 'opts' },
             recording
               ? button('Stop', UI.stop, () => recording?.stop(), ' live')
-              : button(hasVoice ? 'Record again' : 'Record', UI.mic, startRecording),
-            hasVoice && !recording ? button('Play', UI.speaker, () => media.playVoice(task.id)) : null,
-            hasVoice && !recording
+              : button(starting ? 'Starting' : hasVoice ? 'Record again' : 'Record', UI.mic, startRecording),
+            hasVoice && !recording && !starting ? button('Play', UI.speaker, () => media.playVoice(task.id)) : null,
+            hasVoice && !recording && !starting
               ? button('Remove', UI.trash, async () => {
                   media.stopVoice();
                   task.voice = false;
@@ -175,8 +177,8 @@ export function buildAdd(ctx) {
               class: 'bin sure press',
               text: 'Delete this task',
               onclick: async () => {
-                recording?.stop();
-                removeTask(state, task.id);
+                recording?.cancel();
+                removeTask(state, task.id, today);
                 ctx.save();
                 await Promise.all([media.removeMedia('photo', task.id), media.removeMedia('voice', task.id)]).catch(() => {});
                 ctx.note('Deleted');
@@ -200,17 +202,31 @@ export function buildAdd(ctx) {
     );
   }
 
+  // One recording at a time. Stop keeps it; leaving the screen, Save and Delete throw an unfinished one away,
+  // so a good recording is never replaced by a cut-off one.
   async function startRecording() {
+    if (starting || recording) return;
     const task = editing;
     media.stopVoice();
+    starting = true;
+    paintExtras();
+    let mine;
     try {
-      recording = await media.record();
+      mine = await media.record();
     } catch {
+      starting = false;
       ctx.note('The microphone is not allowed');
+      if (extras.isConnected) paintExtras();
       return;
     }
+    starting = false;
+    if (!extras.isConnected) {
+      mine.cancel(); // the screen was left while the iPad was asking for the microphone
+      return;
+    }
+    recording = mine;
     paintExtras();
-    const blob = await recording.done;
+    const blob = await mine.done;
     recording = null;
     if (blob && state.tasks.includes(task)) {
       try {
@@ -361,7 +377,7 @@ export function buildAdd(ctx) {
     if (!text || (form.repeat === 'days' && !form.days.size)) return;
     name.blur();
     if (editing) {
-      recording?.stop();
+      recording?.cancel();
       editTask(state, editing, { ...form, name: text }, today);
       ctx.save();
       ctx.note('Saved');
@@ -372,7 +388,7 @@ export function buildAdd(ctx) {
     if (form.stars != null && form.stars !== usual) task.stars = form.stars;
     ctx.save();
     name.value = '';
-    form = { ...blank(), must: form.must };
+    form = blank();
     paintTiles();
     refresh();
     ctx.note(isForDay(task, today) ? 'Added' : `Added for ${repeatText(task)}`);
@@ -384,13 +400,34 @@ export function buildAdd(ctx) {
   paintExtras();
   refresh();
 
+  // Leaving Edit without Save: the details go back as they were, and a note says so. (A photo or a recording
+  // is kept as soon as it is made.)
+  const picture = () =>
+    JSON.stringify([
+      cleanText(name.value, TASK_NAME_MAX),
+      form.icon,
+      form.routine,
+      form.repeat,
+      form.repeat === 'days' ? [...form.days].sort() : 0,
+      form.repeat === 'once' && form.from > today ? form.from : 0,
+      form.minutes,
+      form.must,
+      stars(),
+    ]);
+  const asOpened = picture();
+  function back() {
+    recording?.cancel();
+    if (editing && picture() !== asOpened) ctx.note('Changes not saved');
+    leave();
+  }
+
   return h(
     'main',
-    { id: 'main', class: 'add' },
+    { id: 'main', class: editing ? 'add editing' : 'add' },
     h(
       'header',
       { class: 'bar' },
-      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => (recording?.stop(), leave()) }),
+      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: back }),
       h('h1', { text: editing ? 'Edit task' : 'Add a task' }),
       h('span', { class: 'for' }, h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), h('span', { class: 'label', text: who.name })),
     ),

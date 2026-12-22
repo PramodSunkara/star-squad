@@ -2,7 +2,7 @@
 // Today's check, the weekly view, settings and backup come in the next stage.
 import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { ROUTINES, STARS_MAX, repeatText, starsFor, setStars } from './model.js';
+import { ROUTINES, STARS_MAX, repeatText, starsFor, setStars, isDone } from './model.js';
 import { picOf } from './home.js';
 import { checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
@@ -28,8 +28,14 @@ export function buildGate(ctx) {
 }
 
 export function buildParents(ctx) {
-  const { state } = ctx;
+  const { state, today } = ctx;
   const cols = h('div', { class: 'cols' });
+  // Coming back from Add or Edit, the lists are where they were left.
+  const places = () => [cols.scrollTop, ...[...cols.querySelectorAll('.rows')].map((list) => list.scrollTop)];
+  const leaveFor = (prepare) => {
+    ctx.parentPlace = places();
+    ctx.go('add', prepare);
+  };
 
   function paint() {
     cols.replaceChildren(
@@ -46,7 +52,7 @@ export function buildParents(ctx) {
             h('span', { class: 'stars', art: UI.star }, String(who.stars)),
             h(
               'button',
-              { type: 'button', class: 'check press', art: UI.plus, 'aria-label': `Add a task for ${who.name}`, onclick: () => ctx.go('add', () => (ctx.addFor = id)) },
+              { type: 'button', class: 'check press', art: UI.plus, 'aria-label': `Add a task for ${who.name}`, onclick: () => leaveFor(() => (ctx.addFor = id)) },
               'Add',
             ),
           ),
@@ -66,7 +72,7 @@ export function buildParents(ctx) {
                       h('span', { class: 'name', text: task.name }),
                       h('span', {
                         class: 'sub',
-                        text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}${task.minutes ? ` · ${task.minutes} min` : ''}${task.must ? '' : ' · Optional'}`,
+                        text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}${task.minutes ? ` · ${task.minutes} min` : ''}${task.must ? '' : ' · Optional'}${task.repeat === 'once' && isDone(state, task, today) ? ' · Done' : ''}`,
                       }),
                     ),
                     // How many stars this task earns. Each tap adds one; after the most it starts again at 1.
@@ -90,7 +96,7 @@ export function buildParents(ctx) {
                       class: 'bin press',
                       'aria-label': `Edit ${task.name}`,
                       art: UI.pencil,
-                      onclick: () => ctx.go('add', () => (ctx.edit = task.id)),
+                      onclick: () => leaveFor(() => (ctx.edit = task.id)),
                     }),
                   );
                 }),
@@ -101,6 +107,15 @@ export function buildParents(ctx) {
     );
   }
   paint();
+  const place = ctx.parentPlace;
+  ctx.parentPlace = null;
+  if (place) {
+    // Once the screen is in the page.
+    queueMicrotask(() => {
+      cols.scrollTop = place[0];
+      cols.querySelectorAll('.rows').forEach((list, i) => (list.scrollTop = place[i + 1] ?? 0));
+    });
+  }
 
   const base = import.meta.env.BASE_URL;
   return h(

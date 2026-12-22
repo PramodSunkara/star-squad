@@ -80,6 +80,7 @@ export function freshState() {
     treats: {}, // day -> child -> routine -> { kind, id }: the fun break that routine unlocked
     team: {}, // day -> { stars, seen }: the bonus for both finishing, and who has been shown it
     picked: { big: null, little: null }, // the task a child chose to do next: { taskId, day }
+    cheers: { big: [], little: [] }, // child -> news not shown to him yet: { kind, id | stars | level, day, from }
     nextId: 1,
   };
 }
@@ -170,10 +171,15 @@ export function addTask(state, kidId, fields, day) {
   return task;
 }
 
-export function removeTask(state, taskId) {
+// `day` is today: taking away a boy's last unfinished task can finish the day for both.
+export function removeTask(state, taskId, day) {
   state.tasks = state.tasks.filter((task) => task.id !== taskId);
   for (const [kidId, timer] of Object.entries(state.timers)) {
     if (timer?.taskId === taskId) state.timers[kidId] = null;
+  }
+  if (day) {
+    syncDay(state, day);
+    giveTeam(state, day, []);
   }
 }
 
@@ -267,6 +273,7 @@ export function sendBack(state, task, day) {
 // A parent changes a task. The name, picture, routine, days, timer, must-do and stars can all change.
 export function editTask(state, task, fields, day) {
   const wasDone = isDone(state, task, day);
+  const minutesBefore = task.minutes;
   task.name = cleanText(fields.name, TASK_NAME_MAX) || task.name;
   task.icon = fields.icon;
   task.routine = fields.routine;
@@ -277,18 +284,25 @@ export function editTask(state, task, fields, day) {
   task.must = Boolean(fields.must);
   task.stars = fields.stars == null ? null : Math.min(STARS_MAX, Math.max(1, Math.round(fields.stars)));
   if (fields.preset !== undefined) task.preset = fields.preset;
-  task.doneDay = task.repeat === 'once' && wasDone ? (task.doneDay ?? day) : null;
+  // A one-day task that is finished stays finished only when it is still for today.
+  // Planned for a later day, it starts afresh on that day.
+  task.doneDay = task.repeat === 'once' && wasDone && !task.from ? day : null;
+  // Its running timer goes on unless the timer length changed or the task is no longer for today.
   for (const [kidId, timer] of Object.entries(state.timers)) {
-    if (timer?.taskId === task.id) state.timers[kidId] = null;
+    if (timer?.taskId === task.id && (task.minutes !== minutesBefore || !isForDay(task, day))) state.timers[kidId] = null;
   }
   syncDay(state, day);
+  giveTeam(state, day, []);
 }
 
 export function repeatText(task) {
   if (task.repeat === 'once') return task.from ? dayText(task.from) : 'Just once';
   if (task.repeat === 'daily') return 'Every day';
   if (task.days.join() === '1,2,3,4,5') return 'Mon to Fri';
-  return task.days.map((d) => WEEKDAYS[d]).join(', ');
+  return [...task.days]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) // Monday first
+    .map((d) => WEEKDAYS[d])
+    .join(', ');
 }
 
 /* ---------- timer ---------- */
@@ -443,7 +457,7 @@ export function streakOf(state, kidId, routine, today) {
   return count;
 }
 
-// The best streak to show a child: his longest running one, with its routine.
+// Each routine with the child's days in a row for it.
 export function streaksFor(state, kidId, today) {
   return ROUTINES.map((routine) => ({ routine, days: streakOf(state, kidId, routine.id, today) }));
 }
@@ -474,6 +488,16 @@ function giveTreat(state, kidId, routine, day, rand) {
   return treat;
 }
 
+// The team bonus, once a day, when both boys have finished their day. Answers the stars given to each, or 0.
+// `seen` lists the boys who are told straight away; the others are told when they next open their screen.
+function giveTeam(state, day, seen) {
+  const bonus = state.settings.teamBonus;
+  if (!(bonus > 0) || state.team[day] || !Object.keys(state.kids).every((id) => dayDone(state, id, day))) return 0;
+  state.team[day] = { stars: bonus, seen: [...seen] };
+  for (const who of Object.values(state.kids)) who.stars += bonus;
+  return bonus;
+}
+
 // Finishing a task, with everything that follows from it. Answers null when it was already done, else
 // { earned, treat, team, level }: the stars, a fun break if the routine is now finished, the team bonus if
 // both boys are now finished, and a new level if one was reached. Hand the answer to undoFinish to take it back.
@@ -486,12 +510,7 @@ export function finishTask(state, task, day, at, onTime = false, rand = Math.ran
   if (routineDone(state, task.kid, task.routine, day) && !state.treats[day]?.[task.kid]?.[task.routine]) {
     out.treat = giveTreat(state, task.kid, task.routine, day, rand);
   }
-  const bonus = state.settings.teamBonus;
-  if (bonus > 0 && !state.team[day] && Object.keys(state.kids).every((id) => dayDone(state, id, day))) {
-    state.team[day] = { stars: bonus, seen: [task.kid] };
-    for (const who of Object.values(state.kids)) who.stars += bonus;
-    out.team = bonus;
-  }
+  out.team = giveTeam(state, day, [task.kid]);
   const { level } = levelOf(kid.stars, state.settings);
   if (level > kid.topLevel) {
     kid.topLevel = level;
@@ -574,6 +593,20 @@ export function weekReport(state, kidId, today) {
 export function prune(state, today) {
   const oldest = dayPlus(today, -KEEP_DAYS);
   let dropped = false;
+  // A one-day task finished on an earlier day is over: it leaves the list. Its stars stay.
+  const kept = state.tasks.filter((task) => !(task.repeat === 'once' && task.doneDay != null && task.doneDay < today));
+  if (kept.length !== state.tasks.length) {
+    state.tasks = kept;
+    dropped = true;
+  }
+  // Cheers still waiting from an earlier day: a sticker or a level is still news, a fun break or team bonus is not.
+  for (const [kidId, list] of Object.entries(state.cheers ?? {})) {
+    const fresh = list.filter((item) => item.day === today || item.kind === 'sticker' || item.kind === 'level');
+    if (fresh.length !== list.length) {
+      state.cheers[kidId] = fresh;
+      dropped = true;
+    }
+  }
   for (const record of [state.done, state.treats, state.team]) {
     for (const day of Object.keys(record)) {
       if (day < oldest) {

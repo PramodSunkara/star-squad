@@ -531,7 +531,7 @@ svg {
 .next .acts {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 28px; /* Start and the check do different things: room for a small finger to hit the right one */
 }
 
 .next .check {
@@ -1098,6 +1098,11 @@ svg {
 }
 
 /* ---------- screen changes ---------- */
+
+/* A tap during a screen change lands on the new screen instead of being swallowed. */
+::view-transition {
+  pointer-events: none;
+}
 
 ::view-transition-old(root),
 ::view-transition-new(root) {

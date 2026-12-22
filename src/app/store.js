@@ -13,11 +13,13 @@ export async function load() {
 }
 
 // Saves run one after another, each with the data as it was when asked.
+// One save that fails is reported to its caller and does not stop the saves after it.
 let queue = Promise.resolve();
 export function save(state) {
   const copy = structuredClone(state);
-  queue = queue.then(() => set(KEY, copy, db));
-  return queue;
+  const mine = queue.then(() => set(KEY, copy, db));
+  queue = mine.catch(() => {});
+  return mine;
 }
 
 // Asks the iPad not to clear this app's data when it runs low on space.

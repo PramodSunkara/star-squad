@@ -21,7 +21,10 @@ export function buildStars(ctx) {
   const all = [...STICKER_IDS[who.theme], ...THEMES.filter((theme) => theme !== who.theme).flatMap((theme) => STICKER_IDS[theme])];
 
   const bonus = state.settings.teamBonus;
-  const teamDone = Boolean(state.team[today]);
+  const teamDone = Boolean(state.team[today]); // won today; it stays won if a task is added afterwards
+  // The goal needs both boys to have something to do today.
+  const teamOpen = Object.keys(state.kids).every((kidId) => tasksFor(state, kidId, today).length > 0);
+  const stickerName = (sticker) => ({ racer: 'racing car', rex: 'T. rex', bronto: 'long-neck dinosaur' })[sticker] ?? sticker;
 
   return h(
     'main',
@@ -70,9 +73,17 @@ export function buildStars(ctx) {
         bonus > 0
           ? h(
               'div',
-              { class: 'teamrow', role: 'img', 'aria-label': teamDone ? `Team goal reached: ${bonus} stars each` : `Team goal: both finish today for ${bonus} stars each` },
+              {
+                class: 'teamrow',
+                role: 'img',
+                'aria-label': teamDone
+                  ? `Team goal reached: ${bonus} stars each`
+                  : teamOpen
+                    ? `Team goal: both finish today for ${bonus} stars each`
+                    : 'Team goal: not today, one of you has no tasks',
+              },
               ...Object.entries(state.kids).map(([kidId, each]) => {
-                const done = dayDone(state, kidId, today);
+                const done = teamDone || dayDone(state, kidId, today);
                 const any = tasksFor(state, kidId, today).length > 0;
                 return h(
                   'span',
@@ -82,7 +93,12 @@ export function buildStars(ctx) {
                   done ? h('span', { class: 'tick', art: UI.check }) : any ? null : h('span', { class: 'sub', text: 'No tasks' }),
                 );
               }),
-              h('span', { class: `plus${teamDone ? ' got' : ''}`, art: UI.star }, `+${bonus}`),
+              // Won: a filled badge with a tick. Still to win: the stars on offer. Cannot be won today: nothing.
+              teamDone
+                ? h('span', { class: 'plus got', art: UI.check }, `+${bonus}`)
+                : teamOpen
+                  ? h('span', { class: 'plus', art: UI.star }, `+${bonus}`)
+                  : null,
             )
           : null,
         h('h3', { text: 'My theme' }),
@@ -121,7 +137,7 @@ export function buildStars(ctx) {
           { class: 'book' },
           ...all.map((sticker) =>
             owned.has(sticker)
-              ? h('span', { class: 'slot', role: 'img', 'aria-label': `${sticker} sticker`, art: STICKERS[sticker] })
+              ? h('span', { class: 'slot', role: 'img', 'aria-label': `${stickerName(sticker)} sticker`, art: STICKERS[sticker] })
               : h('span', { class: 'slot empty', role: 'img', 'aria-label': 'A sticker to find', text: '?' }),
           ),
         ),

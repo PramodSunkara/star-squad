@@ -5,7 +5,8 @@ import { UI, EMBLEMS } from '../ui/art.js';
 import { $, h } from '../ui/dom.js';
 import * as sound from './sound.js';
 import { EXTEND_CHOICES, EXTEND_STEPS, startTimer, stopTimer, extendTimer, timerDue, timerPart, isOnTime, finishTask } from './model.js';
-import { picOf } from './home.js';
+import * as speech from './speech.js';
+import { picOf, sayTask, holdCheers } from './home.js';
 
 const RING_MS = 60_000; // the alarm goes quiet after a minute; the question stays
 
@@ -64,6 +65,14 @@ export function buildTimer() {
     label,
     shown: null,
   };
+  // For a boy who cannot read yet, a tap on the picture or the name says the task.
+  const aloud = state.kids[state.active].readAloud;
+  const hub = picOf(task, ' hub vt-pic');
+  const title = h('p', { class: 'name', text: task.name });
+  if (aloud) {
+    hub.addEventListener('click', () => sayTask(task));
+    title.addEventListener('click', () => sayTask(task));
+  }
   return h(
     'main',
     { id: 'main', class: 'timer' },
@@ -74,14 +83,14 @@ export function buildTimer() {
         'div',
         { class: 'dial' },
         h('div', { class: 'sector' }, h('div', { class: 'half right' }, right), h('div', { class: 'half left' }, left)),
-        picOf(task, ' hub vt-pic'),
+        hub,
       ),
     ),
     h(
       'div',
       { class: 't-side' },
       h('button', { type: 'button', class: 'back press', 'aria-label': 'Stop the timer', art: UI.back, onclick: cancel }),
-      h('p', { class: 'name', text: task.name }),
+      title,
       label,
       h(
         'button',
@@ -201,7 +210,9 @@ function openSheet(kidId) {
   back.classList.add('open');
   el.classList.add('open');
   sheet = { kidId, el, back, quietAt: Date.now() + RING_MS };
+  holdCheers(true); // an open cheer steps aside and comes back afterwards
   alarm = sound.play('alarm', { loop: true });
+  if (who.readAloud) speech.say('Time is up! Did you finish?', state.settings.voice);
 }
 
 function quiet() {
@@ -214,6 +225,8 @@ function closeSheet() {
   quiet();
   const { el, back } = sheet;
   sheet = null;
+  speech.hush();
+  holdCheers(false);
   el.classList.remove('open');
   back.classList.remove('open');
   setTimeout(() => {

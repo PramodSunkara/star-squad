@@ -34,8 +34,14 @@ let burstRun = 0;
 let riderAt = null; // where the progress rider last sat, so it can travel from there
 let undoTimer;
 const shown = {}; // the star count on screen, which trails the real one while a star is flying
-const cheers = {}; // child -> the cheers waiting to be shown on his own screen
-let cheer = null; // the cheer on screen now: { el, back }
+let cheer = null; // the cheer on screen now: { el, back, item }
+let held = false; // "Did you finish?" is open: cheers wait behind it
+let calm = 0; // no check tap finishes a task before this time, so a run of taps finishes only one
+
+const CALM_MS = 650;
+
+// The cheers waiting for one child. They are saved with everything else, so closing the app loses none.
+const waiting = (id) => ((ctx.state.cheers ??= {})[id] ??= []);
 
 export function init(context) {
   ctx = context;
@@ -48,30 +54,33 @@ const kid = () => ctx.state.kids[ctx.state.active];
 // Clears anything in flight. Called when leaving the home screen or changing child.
 export function reset() {
   hideUndo();
-  dropCheer(false);
+  dropCheer();
   burstRun += 1;
   gsap.killTweensOf([...$('fx').children]);
   $('fx').replaceChildren();
-  for (const [id, who] of Object.entries(ctx.state.kids)) shown[id] = who.stars;
+  for (const id of Object.keys(ctx.state.kids)) sync(id);
   riderAt = null;
 }
 
+// Team bonus stars a child has but has not been told about yet. The count shows them when their cheer opens.
+const owed = (id) => waiting(id).reduce((sum, item) => sum + (item.kind === 'team' ? item.stars : 0), 0);
+
 // The count on screen for one child catches up with his real stars, with no animation.
 export function sync(id) {
-  shown[id] = ctx.state.kids[id].stars;
+  shown[id] = ctx.state.kids[id].stars - owed(id);
 }
 
 // Before a celebration: the count on screen waits at the old number until the stars land.
 export function holdBack(id, earned) {
-  shown[id] = ctx.state.kids[id].stars - earned;
+  shown[id] = ctx.state.kids[id].stars - owed(id) - earned;
 }
 
 // After a task was finished somewhere else (the timer): stars fly, confetti falls, Undo is offered.
+// Its cheers were queued before the screen was drawn, so the count holds back any team bonus.
 export function celebrate(task, out, day) {
   burst(centre($('main').querySelector('.now .swipe') ?? $('main')), out.earned);
   confetti();
-  showUndo(() => undoFinish(ctx.state, task, day, out));
-  queueCheers(task.kid, out);
+  showUndo(() => undoFinish(ctx.state, task, day, out), () => forgetCheers(task, day));
   showCheers(CHEER_WAIT);
 }
 
@@ -112,7 +121,7 @@ export function renderTop() {
     ),
     h(
       'button',
-      { type: 'button', class: 'score press', 'aria-label': `${count} stars, level ${level}. My stars`, onclick: () => !busy && ctx.go('stars') },
+      { type: 'button', class: 'score press', 'aria-label': `${count} ${count === 1 ? 'star' : 'stars'}, level ${level}. My stars`, onclick: () => !busy && ctx.go('stars') },
       h('span', { class: 'count', id: 'count', art: UI.star }, h('span', { id: 'count-n', text: String(count) })),
       h('span', { class: 'level' }, h('span', { text: `Level ${level}` }), h('span', { class: 'bar' }, fill)),
     ),
@@ -177,7 +186,7 @@ function buildCard(task, isNext) {
     dataset: { sound: 'none' },
     'aria-label': `Done: ${task.name}`,
     art: UI.check,
-    onclick: () => completeTask(task, wrap),
+    onclick: () => completeTask(task, wrap, { tapped: true }),
   });
 
   let card;
@@ -299,12 +308,12 @@ function buildDoneLine(finished, log) {
   const few = finished.slice(0, 6);
   return h(
     'div',
-    { class: 'doneline', role: 'group', 'aria-label': `Done today: ${finished.length} ${finished.length === 1 ? 'task' : 'tasks'}, ${stars} stars` },
+    { class: 'doneline', role: 'group', 'aria-label': `Done today: ${finished.length} ${finished.length === 1 ? 'task' : 'tasks'}, ${stars} ${stars === 1 ? 'star' : 'stars'}` },
     h('span', { class: 'lead', text: 'Done today' }),
     h(
       'span',
       { class: 'pics' },
-      ...few.map((task) => h('span', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other })),
+      ...few.map((task) => picOf(task)),
       finished.length > few.length ? h('span', { class: 'extra', text: `+${finished.length - few.length}` }) : null,
     ),
     h('span', { class: 'got', art: UI.star }, String(stars)),
@@ -429,9 +438,9 @@ function makeSwipeable(wrap, card, task, isNext) {
       if (decided || e.type !== 'pointerup') return; // it was a scroll, or the touch was taken away
       const little = kid().readAloud;
       if (isNext) {
-        // A tap on the big picture: it answers, and says the task for a boy who cannot read yet.
-        const pic = e.target.closest('.pic');
-        if (!pic) return;
+        // A tap on the big card: the picture answers, and the task is said for a boy who cannot read yet.
+        const pic = card.querySelector('.pic');
+        if (!little && !e.target.closest('.pic')) return;
         if (little) sayTask(task);
         if (!reduce.matches) gsap.fromTo(pic, { scale: 0.92 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' });
         return;
@@ -447,6 +456,7 @@ function makeSwipeable(wrap, card, task, isNext) {
     if (e.type === 'pointerup' && (far || flick)) {
       completeTask(task, wrap, { speed });
     } else if (e.type === 'pointerup' && left) {
+      if (kid().readAloud) sayTask(task);
       pickCard(task);
     } else {
       gsap.to(card, { x: 0, rotation: 0, duration: 0.55, ease: 'back.out(1.7)' });
@@ -496,9 +506,17 @@ function settle(before) {
   }
 }
 
-async function completeTask(task, wrap, { speed = 0 } = {}) {
+// `tapped`: from the check button. A run of taps on the same spot would finish one task after another as each
+// new card arrives under the finger, so after a finish the check waits for a short pause in the tapping.
+async function completeTask(task, wrap, { speed = 0, tapped = false } = {}) {
   const { state, today } = ctx;
-  if (busy || isDone(state, task, today)) return;
+  const now = performance.now();
+  if (tapped && (busy || now < calm)) {
+    calm = now + CALM_MS;
+    return;
+  }
+  // A timer started in the same moment wins: the task is finished from the timer screen.
+  if (busy || state.timers[state.active] || isDone(state, task, today)) return;
   busy = true;
   hideUndo();
   const card = wrap.querySelector('.card');
@@ -522,15 +540,16 @@ async function completeTask(task, wrap, { speed = 0 } = {}) {
     renderMain();
     return;
   }
+  queueCheers(task, out, today);
   ctx.save();
   sound.play('done');
   renderMain();
   settle(before);
   burst(from, out.earned);
   confetti();
-  showUndo(() => undoFinish(state, task, today, out));
-  queueCheers(task.kid, out);
+  showUndo(() => undoFinish(state, task, today, out), () => forgetCheers(task, today));
   showCheers(CHEER_WAIT);
+  calm = performance.now() + CALM_MS;
   busy = false;
 }
 
@@ -538,25 +557,55 @@ async function completeTask(task, wrap, { speed = 0 } = {}) {
 
 const CHEER_WAIT = 1500; // the stars land first
 
-// What followed from a finished task, kept for the boy it belongs to until he is on his own screen.
-export function queueCheers(kidId, out) {
-  const list = (cheers[kidId] ??= []);
-  if (out.treat) list.push({ kind: out.treat.kind, id: out.treat.id });
-  if (out.team) list.push({ kind: 'team', stars: out.team });
-  if (out.level) list.push({ kind: 'level', level: out.level });
+// What followed from a finished task, kept for the boy it belongs to until he has seen it on his own screen.
+// The caller saves.
+export function queueCheers(task, out, day) {
+  const list = waiting(task.kid);
+  const from = task.id;
+  if (out.treat) list.push({ kind: out.treat.kind, id: out.treat.id, day, from });
+  if (out.team) list.push({ kind: 'team', stars: out.team, day, from });
+  if (out.level) list.push({ kind: 'level', level: out.level, day, from });
 }
 
-// Called when a boy's home screen is shown: news that reached him while he was away (his brother finished the
-// team goal, or the bonus took him to a new level), then whatever is waiting.
-export function arrive() {
+// The task was undone: what it unlocked is not announced.
+function forgetCheers(task, day) {
+  const state = ctx.state;
+  state.cheers[task.kid] = waiting(task.kid).filter((item) => !(item.from === task.id && item.day === day));
+}
+
+// "Did you finish?" opens over everything: an open cheer steps aside and comes back afterwards.
+export function holdCheers(on) {
+  held = on;
+  if (on) dropCheer();
+  else showCheers(600);
+}
+
+// Called just before a boy's home screen is drawn: news that reached him while he was away (his brother
+// finished the team goal, or the bonus took him to a new level) joins what is waiting for him.
+export function gather() {
   const { state, today } = ctx;
   const id = state.active;
-  const list = (cheers[id] ??= []);
+  const list = waiting(id);
   const bonus = teamNews(state, id, today);
-  if (bonus && !list.some((item) => item.kind === 'team')) list.push({ kind: 'team', stars: bonus });
+  if (bonus && !list.some((item) => item.kind === 'team' && item.day === today)) {
+    list.push({ kind: 'team', stars: bonus, day: today });
+    shown[id] -= bonus; // the count rises when the cheer opens
+  }
   const level = levelNews(state, id);
-  if (level) list.push({ kind: 'level', level });
+  if (level) list.push({ kind: 'level', level, day: today });
   if (bonus || level) ctx.save();
+}
+
+// Called when his home screen is showing: the cheers come, one at a time.
+export function arrive() {
+  showCheers(600);
+}
+
+// News for the boy whose screen is already showing (his brother just finished from a timer).
+export function tell() {
+  gather();
+  sync(ctx.state.active);
+  if ($('count-n')) setShown(ctx.state.active);
   showCheers(600);
 }
 
@@ -564,10 +613,10 @@ let cheerTimer;
 function showCheers(wait = 0) {
   clearTimeout(cheerTimer);
   cheerTimer = setTimeout(() => {
-    const id = ctx.state.active;
+    const list = waiting(ctx.state.active);
     const onHome = document.body.dataset.screen === 'home';
-    if (cheer || !onHome || !cheers[id]?.length) return;
-    openCheer(cheers[id].shift());
+    if (cheer || held || !onHome || !list.length) return;
+    openCheer(list[0]); // it leaves the list when he closes it
   }, wait);
 }
 
@@ -626,9 +675,19 @@ function openCheer(item) {
   el.getBoundingClientRect(); // so it slides up from below instead of just appearing
   back.classList.add('open');
   el.classList.add('open');
-  cheer = { el, back };
+  cheer = { el, back, item };
   sound.play(body.sound);
-  if (kid().readAloud) speech.say(body.say, ctx.state.settings.voice);
+  if (kid().readAloud) {
+    speech.say(body.say, ctx.state.settings.voice);
+    // A tap on the picture says it again, for a boy who cannot read the words.
+    body.pic.addEventListener('click', () => speech.say(body.say, ctx.state.settings.voice));
+  }
+  if (item.kind === 'team') {
+    // The bonus stars join the count now, with the cheer that explains them.
+    const id = ctx.state.active;
+    shown[id] = Math.min(ctx.state.kids[id].stars, shown[id] + item.stars);
+    if ($('count-n')) setShown(id);
+  }
   if (!reduce.matches) {
     gsap.fromTo(body.pic, { scale: 0.6, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.7, delay: 0.15, ease: 'back.out(2.2)' });
     if (item.kind !== 'challenge') confetti();
@@ -637,8 +696,13 @@ function openCheer(item) {
 
 function closeCheer() {
   if (!cheer) return;
-  const { el, back } = cheer;
+  const { el, back, item } = cheer;
   cheer = null;
+  const list = waiting(ctx.state.active);
+  if (list.includes(item)) {
+    list.splice(list.indexOf(item), 1);
+    ctx.save();
+  }
   speech.hush();
   el.classList.remove('open');
   back.classList.remove('open');
@@ -646,16 +710,13 @@ function closeCheer() {
     el.remove();
     back.remove();
   }, 450);
-  // The count on screen catches up with any bonus stars, then the next cheer comes.
-  sync(ctx.state.active);
-  if ($('count-n')) setShown(ctx.state.active);
-  showCheers(500);
+  showCheers(500); // the next one, if any
 }
 
 // Takes any open cheer off the screen at once: the screen is changing, or the task was undone.
-function dropCheer(forget) {
+// It stays on the waiting list, so it comes back unless it is forgotten.
+function dropCheer() {
   clearTimeout(cheerTimer);
-  if (forget) cheers[ctx.state.active] = [];
   if (!cheer) return;
   cheer.el.remove();
   cheer.back.remove();
@@ -671,7 +732,7 @@ function setShown(id) {
   const { level, part } = levelOf(count, ctx.state.settings);
   $('count-n').textContent = String(count);
   const score = $('top').querySelector('.score');
-  score.setAttribute('aria-label', `${count} stars, level ${level}. My stars`);
+  score.setAttribute('aria-label', `${count} ${count === 1 ? 'star' : 'stars'}, level ${level}. My stars`);
   score.querySelector('.level span').textContent = `Level ${level}`;
   gsap.to(score.querySelector('.bar i'), { scaleX: Math.max(0.04, part), duration: 0.4, ease: 'power4.out' });
 }
@@ -679,7 +740,7 @@ function setShown(id) {
 function burst(from, earned) {
   const id = ctx.state.active;
   const who = kid();
-  const run = (burstRun += 1);
+  const run = burstRun; // only leaving the screen or Undo calls the stars off; a second finish does not
   const land = () => {
     if (run !== burstRun) return;
     shown[id] = Math.min(who.stars, shown[id] + 1);
@@ -762,27 +823,30 @@ function confetti() {
 
 /* ---------- undo ---------- */
 
-// `undo` puts the data back; this redraws the screen around it.
-function showUndo(undo) {
+// `undo` puts the data back; this redraws the screen around it. `forget` drops what the undone thing announced.
+function showUndo(undo, forget) {
   const pill = $('undo');
   pill.replaceChildren();
   pill.insertAdjacentHTML('beforeend', UI.undo);
   pill.append('Undo');
   pill.onclick = () => {
     const before = cardRects();
-    dropCheer(true); // what the task unlocked goes back with it
+    dropCheer();
+    forget?.(); // what the task unlocked goes back with it
     undo();
     ctx.save();
     reset();
     renderTop();
     renderMain();
     settle(before);
+    showCheers(600); // anything else still waiting
   };
   const box = $('app').getBoundingClientRect();
   const spot = ($('main').querySelector('.now .swipe') ?? $('main')).getBoundingClientRect();
   pill.style.top = `${spot.top - box.top + 16}px`;
   pill.style.right = `${box.right - spot.right + 16}px`;
   pill.classList.add('show');
+  pill.inert = false;
   clearTimeout(undoTimer);
   undoTimer = setTimeout(hideUndo, UNDO_MS);
 }
@@ -791,4 +855,5 @@ function hideUndo() {
   clearTimeout(undoTimer);
   $('undo').classList.remove('show');
   $('undo').onclick = null;
+  $('undo').inert = true; // off screen, so not offered to a screen reader or a keyboard either
 }
