@@ -156,6 +156,7 @@ async function start() {
   media.sweep(ctx.state.tasks.map((task) => task.id));
   home.init(ctx);
   timer.init(ctx);
+  sound.setQuiet(ctx.state.settings.muted); // the parents' Sound switch is remembered
   screen = ctx.state.setupDone ? homeFor() : 'setup';
   if (screen === 'home') home.gather();
   render();
