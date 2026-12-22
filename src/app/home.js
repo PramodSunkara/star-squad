@@ -57,6 +57,10 @@ function tooSoon(e) {
   return true;
 }
 
+// Every press near that spot keeps the wait going, also one that lands on nothing because the old card is
+// still flying off. Without this, an uneven run of taps would slip a tick through.
+document.addEventListener('pointerdown', (e) => void tooSoon(e), true);
+
 // The cheers waiting for one child. They are saved with everything else, so closing the app loses none.
 const waiting = (id) => ((ctx.state.cheers ??= {})[id] ??= []);
 
@@ -532,12 +536,16 @@ async function completeTask(task, wrap, { speed = 0, tapped = false, at = null }
   const { state, today } = ctx;
   const began = performance.now();
   if (tapped && busy) {
-    calm = began + CALM_MS;
+    calm = Math.max(calm, began + CALM_MS);
     return;
   }
   if (tapped && tooSoon(at)) return;
   // A timer started in the same moment wins: the task is finished from the timer screen.
   if (busy || state.timers[state.active] || isDone(state, task, today)) return;
+  // The wait counts from the tap, not from the end of the animation: by then the next card has arrived,
+  // and a boy who ticks it on purpose a moment later is not held back.
+  calm = began + CALM_MS;
+  spot = placeOf(at);
   busy = true;
   hideUndo();
   const card = wrap.querySelector('.card');
@@ -576,10 +584,6 @@ async function completeTask(task, wrap, { speed = 0, tapped = false, at = null }
   confetti();
   showUndo(() => undoFinish(state, task, today, out), () => forgetCheers(task, today));
   showCheers(CHEER_WAIT);
-  // The wait counts from the tap, not from the end of the animation: by then the next card has arrived,
-  // and a boy who ticks it on purpose a moment later is not held back.
-  calm = began + CALM_MS;
-  spot = placeOf(at);
   busy = false;
 }
 
