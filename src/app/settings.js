@@ -2,7 +2,7 @@
 // the voice, the Sound switch, the PIN, Back up and Restore.
 import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, cleanSettings, cleanText, dayKey, dayText, levelOf } from './model.js';
+import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, celebratedAfter, cleanSettings, cleanText, dayKey, dayText, levelOf } from './model.js';
 import { makeBackup, readBackup, BACKUP_MAX_BYTES } from './backup.js';
 import { makePin, checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
@@ -62,13 +62,13 @@ export function buildSettings(ctx, redraw, leave) {
     const changed = clean.levelStep !== settings.levelStep || clean.levels.some((value, i) => value !== settings.levels[i]);
     // A level a boy really reached and has not been shown yet (the team bonus came while he was away) still waits.
     const kids = Object.entries(state.kids);
-    const waiting = kids.map(([, who]) => Math.max(0, levelOf(who.stars, settings).level - who.topLevel));
+    const was = kids.map(([, who]) => levelOf(who.stars, settings).level);
     settings.levels = clean.levels;
     settings.levelStep = clean.levelStep;
     // New numbers are not a level-up: the jump they cause is not celebrated, and the next level he really reaches is.
     kids.forEach(([id, who], i) => {
       const level = levelOf(who.stars, settings).level;
-      who.topLevel = Math.max(1, level - waiting[i]);
+      who.topLevel = celebratedAfter(was[i], who.topLevel, level);
       // A level sheet still waiting for him that the new numbers put out of reach is dropped: he will get it
       // when he really reaches that level.
       const sheets = state.cheers?.[id];

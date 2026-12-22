@@ -554,6 +554,15 @@ export function teamNews(state, kidId) {
   return news;
 }
 
+// The parents changed the level numbers: the level counted as celebrated afterwards. `was` and `now` are his
+// level by the old and the new numbers, `top` the level celebrated so far. New numbers are not a level-up, so
+// the jump they cause is silent; a level he really reached and has not been shown yet is still celebrated if
+// it is still his; and a level already celebrated is never celebrated again.
+export function celebratedAfter(was, top, now) {
+  if (now < was) return Math.max(1, Math.min(top, now));
+  return Math.max(1, now - Math.max(0, was - top));
+}
+
 // A level this child reached while away from his screen (the team bonus), or null. Marks it as celebrated.
 export function levelNews(state, kidId) {
   const kid = state.kids[kidId];
