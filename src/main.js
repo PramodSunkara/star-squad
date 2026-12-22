@@ -220,6 +220,7 @@ document.addEventListener(
 );
 // The iPad counts the end of a touch, not its start, as the tap that allows sound.
 document.addEventListener('click', () => sound.unlock(), true);
+document.addEventListener('click', () => speech.prime()); // after the tap's own handlers, which may speak themselves
 
 // A new version waits until someone taps Update, so it never reloads in the middle of a task.
 let worker = null;

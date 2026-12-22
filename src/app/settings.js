@@ -268,6 +268,7 @@ export function buildSettings(ctx, redraw, leave) {
           h('button', { type: 'button', class: 'opt press', onclick: () => paintTools() }, 'Cancel'),
         ),
       );
+      tools.closest('.box').scrollIntoView({ block: 'nearest' }); // the question and both its buttons, whole
       return;
     }
     tools.replaceChildren(

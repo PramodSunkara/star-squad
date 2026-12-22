@@ -44,6 +44,23 @@ export function say(text, voice = {}) {
   }
 }
 
+// The iPad lets a page speak only once a tap has started some speech. The cheers and "Time is up" come a
+// moment after a tap, not inside one. So the first tap that says nothing itself says a silent nothing.
+// UNVERIFIED on the real iPad: a precaution, not a proven need.
+let primed = false;
+export function prime() {
+  if (primed || isQuiet() || !canSpeak()) return;
+  try {
+    primed = true;
+    if (synth().speaking || synth().pending) return; // this tap, or an earlier line, already spoke
+    const nothing = new SpeechSynthesisUtterance(' ');
+    nothing.volume = 0;
+    synth().speak(nothing);
+  } catch {
+    /* no voice on this device */
+  }
+}
+
 export function hush() {
   try {
     if (canSpeak()) synth().cancel();

@@ -376,6 +376,8 @@ body.update-ready #main {
   align-content: start;
   gap: 12px;
   padding: 18px;
+  /* when the app scrolls a card into view, it does not stop flush against the edge */
+  scroll-margin-block: 12px;
   border-radius: var(--r-card);
   background: var(--card);
   box-shadow:
@@ -1761,6 +1763,11 @@ button.score {
 
 .last.grown {
   margin-top: 0;
+}
+
+/* scrolled into view, Save keeps the card's own space and the screen's edge below it */
+.own .go {
+  scroll-margin-bottom: calc(38px + env(safe-area-inset-bottom));
 }
 
 .worth-n svg {

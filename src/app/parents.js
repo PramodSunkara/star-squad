@@ -167,7 +167,9 @@ export function buildParents(ctx) {
   function paint() {
     cols.replaceChildren(
       ...Object.entries(state.kids).map(([id, who]) => {
-        const tasks = state.tasks.filter((task) => task.kid === id);
+        // In the order of the day, as on the boy's own screen; inside a routine, in the order they were added.
+        const rank = (task) => ROUTINES.findIndex((routine) => routine.id === task.routine);
+        const tasks = state.tasks.filter((task) => task.kid === id).sort((a, b) => rank(a) - rank(b));
         return h(
           'section',
           { class: 'box' },

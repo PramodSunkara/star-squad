@@ -354,6 +354,8 @@ export function buildAdd(ctx) {
         option(label, form.repeat === id, () => {
           form.repeat = id;
           refresh();
+          // The form grows by a row of days or a date: Save stays in view.
+          save.scrollIntoView({ block: 'nearest' });
         }),
       ),
     );
