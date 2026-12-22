@@ -504,8 +504,9 @@ function makeSwipeable(wrap, card, task, isNext) {
       // A second tap on the spot of a card that has just gone would pick whichever card slid there.
       if (busy || tooSoon(e)) return;
       if (little) sayTask(task);
-      // The card that was big takes this card's place: a tap on its tick there a moment later is not for it.
-      const place = wrap.getBoundingClientRect();
+      // A pick sorts the list again: the card that was big goes back into it and others move up or down. So
+      // the whole list waits; a tick there a moment later would be for a card he has not seen arrive.
+      const place = (wrap.closest('.later') ?? wrap).getBoundingClientRect();
       pickCard(task);
       startWait(e, place);
       return;
@@ -518,7 +519,7 @@ function makeSwipeable(wrap, card, task, isNext) {
       completeTask(task, wrap, { speed, at: e });
     } else if (e.type === 'pointerup' && left) {
       if (kid().readAloud) sayTask(task);
-      const place = wrap.getBoundingClientRect();
+      const place = (wrap.closest('.later') ?? wrap).getBoundingClientRect();
       pickCard(task);
       startWait(e, place);
     } else {
