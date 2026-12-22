@@ -390,6 +390,13 @@ export function buildAdd(ctx) {
   function submit() {
     const text = cleanText(name.value, TASK_NAME_MAX);
     if (!text || (form.repeat === 'days' && !form.days.size)) return;
+    // The iPad's calendar also offers days that cannot be planned, and the field keeps showing one until it is
+    // left. Nothing is saved for a day other than the one on screen: say so, and show the day chosen before.
+    if (form.repeat === 'once' && dayInput.value && !planDay(dayInput.value, today)) {
+      ctx.note('Pick a day in the next 3 months');
+      refresh();
+      return;
+    }
     name.blur();
     // A ready-made task given another name is the family's own task, so the ready-made one can be added again.
     if (form.preset && PRESETS.find((preset) => preset.preset === form.preset)?.name !== text) form.preset = null;

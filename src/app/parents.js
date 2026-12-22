@@ -187,6 +187,7 @@ export function buildParents(ctx) {
                 { class: 'rows' },
                 ...tasks.map((task) => {
                   const worth = starsFor(state, task);
+                  const worthLabel = (n) => `${task.name} earns ${n} ${n === 1 ? 'star' : 'stars'}. Tap to change.`;
                   return h(
                     'li',
                     {},
@@ -206,12 +207,16 @@ export function buildParents(ctx) {
                       {
                         type: 'button',
                         class: 'worth press',
-                        'aria-label': `${task.name} earns ${worth} ${worth === 1 ? 'star' : 'stars'}. Tap to change.`,
+                        'aria-label': worthLabel(worth),
                         art: UI.star,
-                        onclick: () => {
-                          setStars(state, task, worth >= STARS_MAX ? 1 : worth + 1);
+                        // Only this button changes, so a scrolled list stays where it is.
+                        onclick: (e) => {
+                          const now = starsFor(state, task);
+                          const next = now >= STARS_MAX ? 1 : now + 1;
+                          setStars(state, task, next);
                           ctx.save();
-                          paint();
+                          e.currentTarget.lastChild.textContent = String(next);
+                          e.currentTarget.setAttribute('aria-label', worthLabel(next));
                         },
                       },
                       String(worth),
