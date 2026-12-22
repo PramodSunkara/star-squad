@@ -935,6 +935,10 @@ svg {
 }
 
 .more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 84px;
   min-width: 132px;
   padding: 0 24px;
@@ -943,6 +947,12 @@ svg {
   color: var(--ink);
   font-size: 28px;
   font-weight: 800;
+}
+
+.more svg {
+  flex: none;
+  width: 30px;
+  height: 30px;
 }
 
 /* ---------- overlays ---------- */

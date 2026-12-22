@@ -195,14 +195,15 @@ function openSheet(kidId) {
       { class: 'row' },
       h('button', { type: 'button', class: 'done-btn press', dataset: { sound: 'none' }, art: UI.check, onclick: () => finish(kidId, false) }, 'Yes'),
       ...EXTEND_CHOICES.map((minutes) =>
-        h('button', { type: 'button', class: 'more press', text: `+${minutes} min`, onclick: () => extend(kidId, minutes) }),
+        // A clock on each, so a boy who cannot read yet sees that these mean more time.
+        h('button', { type: 'button', class: 'more press', art: UI.clock, onclick: () => extend(kidId, minutes) }, `+${minutes} min`),
       ),
     ),
     h(
       'div',
       { class: 'row other' },
       h('div', { class: 'step', role: 'group', 'aria-label': 'Other number of minutes' }, less, amount, more),
-      h('button', { type: 'button', class: 'more press', text: 'Add time', onclick: () => extend(kidId, EXTEND_STEPS[at]) }),
+      h('button', { type: 'button', class: 'more press', art: UI.clock, onclick: () => extend(kidId, EXTEND_STEPS[at]) }, 'Add time'),
     ),
   );
   $('app').append(back, el);
