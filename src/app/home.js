@@ -37,16 +37,16 @@ let undoTimer;
 const shown = {}; // the star count on screen, which trails the real one while a star is flying
 let cheer = null; // the cheer on screen now: { el, back, item }
 let held = false; // "Did you finish?" is open: cheers wait behind it
-let calm = 0; // until this time a tap near `spot` finishes nothing, so a run of taps finishes only one task
-let spot = null; // where the finger was at the last finish; null means anywhere on the screen
+let calm = 0; // until this time a tap near `spot` does nothing, so a run of taps on one spot acts only once
+let spot = null; // where the finger was at the last tap that counted; null means anywhere on the screen
 
 const CALM_MS = 650;
-const NEAR = 80; // px: a tap this close to the last finish is the same run of taps
+const NEAR = 80; // px: a tap this close to the last one is the same run of taps
 
 // Where a tap landed; null for a key press or anything else without a place.
 const placeOf = (e) => (e && (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : null);
 
-// True for a tap that belongs to the run of taps that just finished a task: the next card arrived under the
+// True for a tap that belongs to the run of taps that just changed the list: something else has slid under the
 // finger before he saw it. Such a tap keeps the wait going. A tap somewhere else is a new choice and counts.
 function tooSoon(e) {
   const now = performance.now();
@@ -57,9 +57,32 @@ function tooSoon(e) {
   return true;
 }
 
+function startWait(e) {
+  calm = performance.now() + CALM_MS;
+  spot = placeOf(e);
+}
+
 // Every press near that spot keeps the wait going, also one that lands on nothing because the old card is
 // still flying off. Without this, an uneven run of taps would slip a tick through.
 document.addEventListener('pointerdown', (e) => void tooSoon(e), true);
+
+// A tap on a button of the home or timer screen changes what is under the finger: a card flies off, a routine
+// is added, another screen opens. So that spot waits after every such tap, and a tap that comes too soon is
+// not passed on to whatever has slid there (the next card's tick, an add button, a button of the next screen).
+document.addEventListener(
+  'click',
+  (e) => {
+    if (!e.target.closest?.('#main')) return;
+    if (tooSoon(e)) {
+      e.stopPropagation();
+      e.preventDefault();
+      return;
+    }
+    const on = document.body.dataset.screen;
+    if ((on === 'home' || on === 'timer') && e.target.closest('button')) startWait(e);
+  },
+  true,
+);
 
 // The cheers waiting for one child. They are saved with everything else, so closing the app loses none.
 const waiting = (id) => ((ctx.state.cheers ??= {})[id] ??= []);
@@ -214,7 +237,7 @@ function buildCard(task, isNext) {
   let card;
   if (isNext) {
     const start = task.minutes
-      ? h('button', { type: 'button', class: 'start press', art: little ? UI.play : UI.clock, onclick: (e) => !busy && !tooSoon(e) && ctx.startTimer(task) }, 'Start')
+      ? h('button', { type: 'button', class: 'start press', art: little ? UI.play : UI.clock, onclick: () => !busy && ctx.startTimer(task) }, 'Start')
       : null;
     card = h(
       'div',
@@ -468,8 +491,11 @@ function makeSwipeable(wrap, card, task, isNext) {
         if (!reduce.matches) gsap.fromTo(pic, { scale: 0.92 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' });
         return;
       }
+      // A second tap on the spot of a card that has just gone would pick whichever card slid there.
+      if (busy || tooSoon(e)) return;
       if (little) sayTask(task);
       pickCard(task);
+      startWait(e);
       return;
     }
     dragging = false;
@@ -539,7 +565,6 @@ async function completeTask(task, wrap, { speed = 0, tapped = false, at = null }
     calm = Math.max(calm, began + CALM_MS);
     return;
   }
-  if (tapped && tooSoon(at)) return;
   // A timer started in the same moment wins: the task is finished from the timer screen.
   if (busy || state.timers[state.active] || isDone(state, task, today)) return;
   // The wait counts from the tap, not from the end of the animation: by then the next card has arrived,
