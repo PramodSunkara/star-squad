@@ -943,6 +943,29 @@ body.update-ready #main {
   transform: translate(-50%, 0);
 }
 
+/* The parent area's top bar is full of buttons, so there a note takes the place of the hint at the bottom. */
+body[data-screen='parents'] .pill.note {
+  top: auto;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  min-height: 0;
+  padding: 4px 18px;
+  font-size: 16px;
+  box-shadow: none;
+  transform: translate(-50%, 200%);
+}
+
+body[data-screen='parents'] .pill.note.show {
+  transform: translate(-50%, 0);
+}
+
+.foot p {
+  transition: opacity 200ms var(--ease-out);
+}
+
+body[data-screen='parents']:has(.pill.note.show) .foot p {
+  opacity: 0;
+}
+
 /* A typed name can be one long word: it wraps inside its card instead of running under the button. */
 .name {
   min-width: 0;
