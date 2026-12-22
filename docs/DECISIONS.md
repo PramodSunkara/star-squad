@@ -158,3 +158,5 @@ One line per decision, newest last.
   - Also: dictated or pasted text now counts as use of the parent area (an `input` event), as a key press does.
   - Its note on wide buttons (routine chips, tiles tapped at both ends) is covered by the little brother's fix: the place of the tapped button waits.
   - Seen and kept, by the rule: taps going round three spots can finish a second card when one of them first lands on nothing while the list slides.
+- 2026-12-22: Round 5, critic (simulator, on the build before the round-5 fixes): VERDICT CLEAN. All nine of its round-4 findings confirmed fixed, among them the three that could only be seen on the simulator: the date field with the real date picker refuses a day that cannot be planned, Settings in landscape stays inside the screen with both themes, the voice chooser is 60 px tall. Idle lock observed with real waiting: open at 5 min 02 s, closed by 6 min. Its one note from the code (a waiting level-up lost on a change of the numbers) was the parent tester's finding, already fixed.
+- 2026-12-22: Round 5 result: critic clean; parent tester 2, little brother 2, big brother 1 (all minor, all fixed). Round 6 follows.
