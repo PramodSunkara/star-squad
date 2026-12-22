@@ -153,3 +153,8 @@ One line per decision, newest last.
   - A backup file chosen after more than five minutes in the file chooser was dropped without a word: the same cause as the parent tester's chooser finding, fixed with it.
   - Also: scrolling with a wheel or trackpad now counts as use of the parent area.
   - Seen and kept, by the rule: wild tapping over three different ticks finishes several cards (each spot is free again after 0.65 s without a tap on it).
+- 2026-12-22: Round 5, big-brother tester: all six of its round-4 findings confirmed fixed or decided; 1 new minor one, fixed:
+  - A "Level 2!" sheet already waiting for a boy still opened after a parent raised the level numbers above his stars, and he would have got it a second time later. Now a waiting level sheet that the new numbers put out of reach is dropped; one that still fits stays.
+  - Also: dictated or pasted text now counts as use of the parent area (an `input` event), as a key press does.
+  - Its note on wide buttons (routine chips, tiles tapped at both ends) is covered by the little brother's fix: the place of the tapped button waits.
+  - Seen and kept, by the rule: taps going round three spots can finish a second card when one of them first lands on nothing while the list slides.

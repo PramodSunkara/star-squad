@@ -61,12 +61,19 @@ export function buildSettings(ctx, redraw, leave) {
     const clean = cleanSettings({ ...settings, levels: levelInputs.map((input, i) => typed(input, settings.levels[i])), levelStep: typed(stepInput, settings.levelStep) });
     const changed = clean.levelStep !== settings.levelStep || clean.levels.some((value, i) => value !== settings.levels[i]);
     // A level a boy really reached and has not been shown yet (the team bonus came while he was away) still waits.
-    const kids = Object.values(state.kids);
-    const waiting = kids.map((who) => Math.max(0, levelOf(who.stars, settings).level - who.topLevel));
+    const kids = Object.entries(state.kids);
+    const waiting = kids.map(([, who]) => Math.max(0, levelOf(who.stars, settings).level - who.topLevel));
     settings.levels = clean.levels;
     settings.levelStep = clean.levelStep;
     // New numbers are not a level-up: the jump they cause is not celebrated, and the next level he really reaches is.
-    kids.forEach((who, i) => (who.topLevel = Math.max(1, levelOf(who.stars, settings).level - waiting[i])));
+    kids.forEach(([id, who], i) => {
+      const level = levelOf(who.stars, settings).level;
+      who.topLevel = Math.max(1, level - waiting[i]);
+      // A level sheet still waiting for him that the new numbers put out of reach is dropped: he will get it
+      // when he really reaches that level.
+      const sheets = state.cheers?.[id];
+      if (sheets) state.cheers[id] = sheets.filter((item) => item.kind !== 'level' || item.level <= level);
+    });
     levelInputs.forEach((input, i) => (input.value = String(clean.levels[i])));
     stepInput.value = String(clean.levelStep);
     if (changed) saved();

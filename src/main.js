@@ -194,8 +194,8 @@ const touched = () => {
   lastTouch = Date.now();
   chooserAt = 0;
 };
-// A wheel or trackpad scroll starts with no press, so it counts as a touch too.
-for (const kind of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(kind, touched, { capture: true, passive: true });
+// A wheel or trackpad scroll and dictated text come with no press, so they count as a touch too.
+for (const kind of ['pointerdown', 'keydown', 'wheel', 'input']) document.addEventListener(kind, touched, { capture: true, passive: true });
 document.addEventListener('click', (e) => isChooser(e) && (chooserAt = Date.now()), true);
 for (const kind of ['change', 'cancel']) document.addEventListener(kind, (e) => isChooser(e) && touched(), true);
 window.addEventListener('focus', () => chooserAt && touched());
