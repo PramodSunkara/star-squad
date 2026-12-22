@@ -54,6 +54,7 @@ export function buildAdd(ctx) {
   // A parent arrives with `ctx.edit` (a task to change) or `ctx.addFor` (the boy to add for).
   const editing = state.tasks.find((task) => task.id === ctx.edit) ?? null;
   const parent = Boolean(editing || ctx.addFor);
+  ctx.parentAdd = parent; // this screen is part of the parent area, which closes by itself when left alone
   const kidId = editing?.kid ?? ctx.addFor ?? state.active;
   ctx.edit = null;
   ctx.addFor = null;

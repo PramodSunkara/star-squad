@@ -123,3 +123,13 @@ One line per decision, newest last.
   - The Restore file chooser now sits on the page while it is open, like the photo chooser (UNVERIFIED on the real iPad either way).
   - Level numbers stopped rising at the 5000 limit: each level now leaves room for the ones after it.
   - Today hint shortened to one line: "Send back puts a task on his list again. He keeps its stars."
+- 2026-12-22: Round 4, little-brother tester (4 major, 3 minor):
+  - Tapping two spots in turn still finished tasks nobody saw (only one waiting spot was remembered). Fixed: every spot waits on its own.
+  - Back tapped twice half a second apart landed a boy on his brother's board (the brother's button sits where Back was). Fixed: the same-spot wait now also starts on Back (every screen) and on the top bar, and covers taps on the top bar.
+  - The parent area never locked itself, and Change PIN asked for no old PIN, so a boy who found it open could set his own PIN. Fixed: Change PIN asks for the current PIN first; the parent area (its pages, Change PIN, a parent's Add / Edit) closes by itself after five minutes without a touch, also when the iPad slept that long. The five minutes are a PROPOSAL for the parent to confirm. It does not close the moment the app is hidden, because the share sheet, the Files picker and the camera hide it too.
+  - There is still no way in when the PIN is forgotten: a question for the parent, not built.
+  - A double tap on Send back: already fixed with the critic's finding.
+  - The Today page did not show a task finished from "Did you finish?" on top of it. Fixed: Tasks, Today and Week redraw in place when a timer is answered there.
+  - Raising the level numbers lowers the level a boy sees: kept, on purpose. The level shown always follows the parent's numbers, and with the critic's fix each level he then really reaches is celebrated. Typing a higher number into one level pushes the later ones up (each stays 5 above the one before); they are not pulled back down, on purpose.
+  - A reward sheet not yet shown and a running timer are not kept in a backup: on purpose. A backup holds tasks, stars, stickers, streaks, settings, photos and voices.
+- 2026-12-22: Re-test at real speed (Chrome): big tick, small tick, big tick 0.2 s apart finished one task; ten taps alternating between two ticks finished one; two cards 393 px apart 0.5 s apart both counted; the same tick twice 0.75 s apart counted twice; as the little brother, Back twice 0.5 s apart stayed on his own board; "Did you finish?" answered on the Today page updated it; Change PIN refused a wrong current PIN; six idle minutes closed the parent area, a fresh touch did not.

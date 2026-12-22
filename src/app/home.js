@@ -37,49 +37,53 @@ let undoTimer;
 const shown = {}; // the star count on screen, which trails the real one while a star is flying
 let cheer = null; // the cheer on screen now: { el, back, item }
 let held = false; // "Did you finish?" is open: cheers wait behind it
-let calm = 0; // until this time a tap near `spot` does nothing, so a run of taps on one spot acts only once
-let spot = null; // where the finger was at the last tap that counted; null means anywhere on the screen
+let waits = []; // spots where a tap does nothing for now: { x, y, until }; x == null means anywhere on the screen
 
 const CALM_MS = 650;
-const NEAR = 80; // px: a tap this close to the last one is the same run of taps
+const NEAR = 80; // px: a tap this close to an earlier one is the same run of taps
 
 // Where a tap landed; null for a key press or anything else without a place.
 const placeOf = (e) => (e && (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : null);
 
-// True for a tap that belongs to the run of taps that just changed the list: something else has slid under the
-// finger before he saw it. Such a tap keeps the wait going. A tap somewhere else is a new choice and counts.
+// True for a tap that belongs to a run of taps on a spot that just changed: something else has slid under the
+// finger before he saw it. Such a tap keeps that spot waiting. A tap somewhere else is a new choice and counts.
+// Each spot waits on its own, so tapping two spots in turn does not free either of them.
 function tooSoon(e) {
   const now = performance.now();
-  if (now >= calm) return false;
   const at = placeOf(e);
-  if (spot && at && Math.hypot(at.x - spot.x, at.y - spot.y) > NEAR) return false;
-  calm = now + CALM_MS;
-  return true;
+  waits = waits.filter((wait) => wait.until > now);
+  const near = waits.filter((wait) => wait.x == null || !at || Math.hypot(at.x - wait.x, at.y - wait.y) <= NEAR);
+  for (const wait of near) wait.until = now + CALM_MS;
+  return near.length > 0;
 }
 
 export function startWait(e) {
-  calm = performance.now() + CALM_MS;
-  spot = placeOf(e);
+  const at = placeOf(e);
+  waits.push({ x: at?.x ?? null, y: at?.y ?? null, until: performance.now() + CALM_MS });
 }
 
-// Every press near that spot keeps the wait going, also one that lands on nothing because the old card is
+// Every press near a waiting spot keeps it waiting, also one that lands on nothing because the old card is
 // still flying off. Without this, an uneven run of taps would slip a tick through.
 document.addEventListener('pointerdown', (e) => void tooSoon(e), true);
 
-// A tap on a button of the home or timer screen changes what is under the finger: a card flies off, a routine
-// is added, another screen opens. So that spot waits after every such tap, and a tap that comes too soon is
-// not passed on to whatever has slid there (the next card's tick, an add button, a button of the next screen).
+// A tap on a button of the home or timer screen, on the top bar or on Back changes what is under the finger:
+// a card flies off, a routine is added, another screen opens. So that spot waits after every such tap, and a
+// tap that comes too soon is not passed on to whatever has slid there (the next card's tick, an add button,
+// the other boy's name where Back was).
 document.addEventListener(
   'click',
   (e) => {
-    if (!e.target.closest?.('#main')) return;
+    const top = e.target.closest?.('#top');
+    if (!top && !e.target.closest?.('#main')) return;
     if (tooSoon(e)) {
       e.stopPropagation();
       e.preventDefault();
       return;
     }
+    const button = e.target.closest('button');
+    if (!button) return;
     const on = document.body.dataset.screen;
-    if ((on === 'home' || on === 'timer') && e.target.closest('button')) startWait(e);
+    if (top || on === 'home' || on === 'timer' || button.classList.contains('back')) startWait(e);
   },
   true,
 );
@@ -560,17 +564,12 @@ function settle(before) {
 // `at`: the tap or the end of the swipe, for where the finger is.
 async function completeTask(task, wrap, { speed = 0, tapped = false, at = null } = {}) {
   const { state, today } = ctx;
-  const began = performance.now();
-  if (tapped && busy) {
-    calm = Math.max(calm, began + CALM_MS);
-    return;
-  }
+  if (tapped && busy) return; // its spot waits all the same: every tap on a button starts the wait
   // A timer started in the same moment wins: the task is finished from the timer screen.
   if (busy || state.timers[state.active] || isDone(state, task, today)) return;
   // The wait counts from the tap, not from the end of the animation: by then the next card has arrived,
-  // and a boy who ticks it on purpose a moment later is not held back.
-  calm = began + CALM_MS;
-  spot = placeOf(at);
+  // and a boy who ticks it on purpose a moment later is not held back. A swipe starts it where the finger lifted.
+  if (!tapped) startWait(at);
   busy = true;
   hideUndo();
   const card = wrap.querySelector('.card');

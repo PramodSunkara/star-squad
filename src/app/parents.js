@@ -265,6 +265,15 @@ export function buildParents(ctx) {
     cols.scrollTop = 0;
   }
   show(PAGES.some(([id]) => id === ctx.parentPage) ? ctx.parentPage : 'tasks');
+  // A boy's timer can be answered ("Did you finish?") on top of these pages: the numbers then change under them.
+  // Settings shows none of them, and a field being typed in there is left alone.
+  ctx.repaintParents = () => {
+    if (!main.isConnected || ctx.parentPage === 'settings') return;
+    const at = places();
+    show(ctx.parentPage);
+    cols.scrollTop = at[0];
+    cols.querySelectorAll('.rows').forEach((list, i) => (list.scrollTop = at[i + 1] ?? 0));
+  };
   const place = ctx.parentPlace;
   ctx.parentPlace = null;
   if (place) {

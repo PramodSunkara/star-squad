@@ -4,7 +4,7 @@ import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
 import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, cleanSettings, cleanText, dayText, levelOf } from './model.js';
 import { makeBackup, readBackup, BACKUP_MAX_BYTES } from './backup.js';
-import { makePin } from './pin.js';
+import { makePin, checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
 import * as media from './media.js';
 import * as sound from './sound.js';
@@ -371,10 +371,16 @@ export function buildSettings(ctx, redraw, retheme) {
 
 // A parent chooses a new PIN, typed twice.
 export function buildNewPin(ctx) {
+  let known = false; // the current PIN comes first, so an open parent area is not enough to change it
   let first = null;
   const pad = buildPinPad({
-    title: 'New PIN',
+    title: 'Current PIN',
     onEnter: async (pin) => {
+      if (!known) {
+        known = await checkPin(pin, ctx.state.pin);
+        pad.ask(known ? { title: 'New PIN' } : { text: 'Wrong PIN', shake: true });
+        return;
+      }
       if (first == null) {
         first = pin;
         pad.ask({ title: 'Type it again' });

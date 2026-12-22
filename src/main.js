@@ -117,6 +117,7 @@ async function finished(task, out, day) {
   // The boy who is looking may have news of his own: the team bonus his brother just completed.
   if (screen === 'home') home.tell();
   if (screen === 'stars') go('stars'); // My stars shows the new numbers
+  if (screen === 'parents') ctx.repaintParents?.();
   note(out.earned ? `${who.name}: ${out.earned} ${out.earned === 1 ? 'star' : 'stars'}` : `${who.name}: done`);
 }
 
@@ -171,8 +172,22 @@ async function start() {
   render();
   if (screen === 'home') home.arrive();
   starting = false;
-  document.addEventListener('visibilitychange', () => document.hidden || checkDay());
-  setInterval(checkDay, 30_000);
+  const check = () => {
+    checkDay();
+    checkIdle();
+  };
+  document.addEventListener('visibilitychange', () => document.hidden || check());
+  setInterval(check, 30_000);
+}
+
+// The parent area closes by itself when nobody has touched it for five minutes, also while the iPad slept,
+// so it is not left open for the boys. The PIN is asked again.
+const PARENT_IDLE_MS = 5 * 60_000;
+let lastTouch = Date.now();
+for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, () => (lastTouch = Date.now()), true);
+function checkIdle() {
+  const inParentArea = screen === 'parents' || screen === 'pin' || (screen === 'add' && ctx.parentAdd);
+  if (inParentArea && Date.now() - lastTouch > PARENT_IDLE_MS) go('home');
 }
 
 // Every tap on a button makes a soft sound. Buttons with their own sound (switch, done) say so with data-sound.
