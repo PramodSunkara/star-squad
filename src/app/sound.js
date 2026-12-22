@@ -6,6 +6,9 @@ const CLIPS = {
   tap: 'tap.wav',
   switch: 'switch.wav',
   done: 'done.wav',
+  level: 'level.wav',
+  treat: 'treat.wav',
+  team: 'team.wav',
   warn: 'chime-sample.wav',
   alarm: 'alarm-clock.mp3',
 };

@@ -1,8 +1,9 @@
-// The parent area behind the PIN. For now: see each boy's tasks and delete one.
-// Editing, today's check, the weekly view, settings and backup come in a later stage.
-import { ICONS, UI, EMBLEMS } from '../ui/art.js';
+// The parent area behind the PIN: each boy's tasks, with Add and Edit (photo, voice and Delete are in Edit).
+// Today's check, the weekly view, settings and backup come in the next stage.
+import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { ROUTINES, STARS_MAX, removeTask, repeatText, starsFor, setStars } from './model.js';
+import { ROUTINES, STARS_MAX, repeatText, starsFor, setStars } from './model.js';
+import { picOf } from './home.js';
 import { checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
 
@@ -29,7 +30,6 @@ export function buildGate(ctx) {
 export function buildParents(ctx) {
   const { state } = ctx;
   const cols = h('div', { class: 'cols' });
-  let armed = null; // the task whose bin was tapped once
 
   function paint() {
     cols.replaceChildren(
@@ -44,6 +44,11 @@ export function buildParents(ctx) {
             h('span', { class: 'emblem', art: EMBLEMS[who.theme] }),
             h('span', { class: 'label', text: who.name }),
             h('span', { class: 'stars', art: UI.star }, String(who.stars)),
+            h(
+              'button',
+              { type: 'button', class: 'check press', art: UI.plus, 'aria-label': `Add a task for ${who.name}`, onclick: () => ctx.go('add', () => (ctx.addFor = id)) },
+              'Add',
+            ),
           ),
           tasks.length
             ? h(
@@ -54,14 +59,14 @@ export function buildParents(ctx) {
                   return h(
                     'li',
                     {},
-                    h('span', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other }),
+                    picOf(task),
                     h(
                       'span',
                       { class: 'words' },
                       h('span', { class: 'name', text: task.name }),
                       h('span', {
                         class: 'sub',
-                        text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}${task.minutes ? ` · ${task.minutes} min` : ''}`,
+                        text: `${ROUTINES.find((r) => r.id === task.routine).label} · ${repeatText(task)}${task.minutes ? ` · ${task.minutes} min` : ''}${task.must ? '' : ' · Optional'}`,
                       }),
                     ),
                     // How many stars this task earns. Each tap adds one; after the most it starts again at 1.
@@ -80,28 +85,13 @@ export function buildParents(ctx) {
                       },
                       String(worth),
                     ),
-                    armed === task.id
-                      ? h('button', {
-                          type: 'button',
-                          class: 'bin sure press',
-                          text: 'Delete',
-                          onclick: () => {
-                            removeTask(state, task.id);
-                            ctx.save();
-                            armed = null;
-                            paint();
-                          },
-                        })
-                      : h('button', {
-                          type: 'button',
-                          class: 'bin press',
-                          'aria-label': `Delete ${task.name}`,
-                          art: UI.trash,
-                          onclick: () => {
-                            armed = task.id;
-                            paint();
-                          },
-                        }),
+                    h('button', {
+                      type: 'button',
+                      class: 'bin press',
+                      'aria-label': `Edit ${task.name}`,
+                      art: UI.pencil,
+                      onclick: () => ctx.go('add', () => (ctx.edit = task.id)),
+                    }),
                   );
                 }),
               )
@@ -137,7 +127,7 @@ export function buildParents(ctx) {
     h(
       'footer',
       { class: 'foot' },
-      h('p', { text: 'Tap a star to change how many stars a task earns. The PIN keeps children out. It is not strong security.' }),
+      h('p', { text: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, add a photo or delete. The PIN keeps children out. It is not strong security.' }),
       h('a', { href: `${base}preview.html`, text: 'Design preview' }),
       h('a', { href: `${base}test.html`, text: 'iPad test page' }),
     ),

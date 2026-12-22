@@ -1,30 +1,67 @@
 // Add a task: pick a ready-made picture or type your own, then choose when, how often and the timer.
 // The name box works with the microphone on the iPad keyboard, so a task can be spoken.
+// From the parent area the same screen also edits a task: must-do, stars, a photo, a recorded voice, delete.
 import { ICONS, UI, ROUTINE_ICONS, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { ROUTINES, WEEKDAYS, TASK_NAME_MAX, TIMER_CHOICES, addTask, cleanText, isForDay, repeatText, timerText, dayPlus, lastPlanDay, planDay } from './model.js';
+import {
+  ROUTINES,
+  WEEKDAYS,
+  TASK_NAME_MAX,
+  TIMER_CHOICES,
+  STARS_MAX,
+  addTask,
+  editTask,
+  removeTask,
+  starsFor,
+  cleanText,
+  isForDay,
+  repeatText,
+  timerText,
+  dayPlus,
+  lastPlanDay,
+  planDay,
+} from './model.js';
 import { PRESETS, PICTURES } from './presets.js';
+import * as media from './media.js';
+import { picOf, sayTask } from './home.js';
 
 const SCHOOL_DAYS = [1, 2, 3, 4, 5];
-const blank = () => ({ preset: null, icon: 'other', routine: 'anytime', repeat: 'daily', days: new Set(SCHOOL_DAYS), minutes: 0, from: null });
+const blank = () => ({ preset: null, icon: 'other', routine: 'anytime', repeat: 'daily', days: new Set(SCHOOL_DAYS), minutes: 0, from: null, must: true, stars: null });
 const fromPreset = (preset) => ({
+  ...blank(),
   preset: preset.preset,
   icon: preset.icon,
   routine: preset.routine,
   repeat: preset.repeat,
   days: new Set(preset.days ?? SCHOOL_DAYS),
   minutes: preset.minutes ?? 0,
-  from: null,
+});
+const fromTask = (task) => ({
+  preset: task.preset,
+  icon: task.icon,
+  routine: task.routine,
+  repeat: task.repeat,
+  days: new Set(task.repeat === 'days' ? task.days : SCHOOL_DAYS),
+  minutes: task.minutes,
+  from: task.from,
+  must: task.must,
+  stars: task.stars,
 });
 
 export function buildAdd(ctx) {
   const { state, today } = ctx;
-  const kidId = state.active;
+  // A parent arrives with `ctx.edit` (a task to change) or `ctx.addFor` (the boy to add for).
+  const editing = state.tasks.find((task) => task.id === ctx.edit) ?? null;
+  const parent = Boolean(editing || ctx.addFor);
+  const kidId = editing?.kid ?? ctx.addFor ?? state.active;
+  ctx.edit = null;
+  ctx.addFor = null;
   const who = state.kids[kidId];
+  const leave = () => ctx.go(parent ? 'parents' : 'home');
   // A ready-made task tapped on the home screen arrives already picked.
-  const first = PRESETS.find((preset) => preset.preset === ctx.pick);
+  const first = editing ? null : PRESETS.find((preset) => preset.preset === ctx.pick);
   ctx.pick = null;
-  let form = first ? fromPreset(first) : blank();
+  let form = editing ? fromTask(editing) : first ? fromPreset(first) : blank();
   const tomorrow = dayPlus(today, 1);
 
   /* ---------- ready-made ---------- */
@@ -32,6 +69,7 @@ export function buildAdd(ctx) {
   // A tile fills in the details on the right. Nothing is added until Add is tapped, and a task may be added again.
   const tiles = h('div', { class: 'picks' });
   function paintTiles() {
+    if (editing) return;
     tiles.replaceChildren(
       ...PRESETS.map((preset) => {
         const picked = form.preset === preset.preset;
@@ -43,11 +81,12 @@ export function buildAdd(ctx) {
             class: 'pick press',
             'aria-pressed': String(picked),
             onclick: () => {
+              const keep = { must: form.must, stars: form.stars };
               if (picked) {
-                form = blank();
+                form = { ...blank(), ...keep };
                 name.value = '';
               } else {
-                form = fromPreset(preset);
+                form = { ...fromPreset(preset), ...keep };
                 name.value = preset.name;
               }
               paintTiles();
@@ -62,6 +101,129 @@ export function buildAdd(ctx) {
     );
   }
 
+  /* ---------- photo, voice, delete (editing only) ---------- */
+
+  const extras = h('div', { class: 'extras' });
+  let recording = null; // the recording in progress
+  let sure = false; // Delete was tapped once
+
+  function paintExtras() {
+    if (!editing) return;
+    const task = editing;
+    const hasPhoto = task.photo && media.urlOf('photo', task.id);
+    const hasVoice = task.voice && media.urlOf('voice', task.id);
+    const button = (label, art, onclick, extra = '') => h('button', { type: 'button', class: `opt press${extra}`, art, onclick }, label);
+    extras.replaceChildren(
+      h('h3', { text: 'Photo on the card' }),
+      h(
+        'div',
+        { class: 'media' },
+        picOf(task),
+        h(
+          'div',
+          { class: 'opts' },
+          button(hasPhoto ? 'Change photo' : 'Choose photo', UI.camera, async () => {
+            const blob = await media.choosePhoto();
+            if (!blob) return;
+            try {
+              await media.setMedia('photo', task.id, blob);
+              task.photo = true;
+              ctx.save();
+            } catch {
+              ctx.note('The photo could not be saved');
+            }
+            paintExtras();
+          }),
+          hasPhoto
+            ? button('Remove', UI.trash, async () => {
+                task.photo = false;
+                ctx.save();
+                await media.removeMedia('photo', task.id);
+                paintExtras();
+              })
+            : null,
+        ),
+      ),
+      h('h3', { text: 'Your voice saying the task' }),
+      media.canRecord()
+        ? h(
+            'div',
+            { class: 'opts' },
+            recording
+              ? button('Stop', UI.stop, () => recording?.stop(), ' live')
+              : button(hasVoice ? 'Record again' : 'Record', UI.mic, startRecording),
+            hasVoice && !recording ? button('Play', UI.speaker, () => media.playVoice(task.id)) : null,
+            hasVoice && !recording
+              ? button('Remove', UI.trash, async () => {
+                  media.stopVoice();
+                  task.voice = false;
+                  ctx.save();
+                  await media.removeMedia('voice', task.id);
+                  paintExtras();
+                })
+              : null,
+          )
+        : h('p', { class: 'none', text: 'This iPad cannot record here' }),
+      h('h3', { text: 'Hear it' }),
+      h('div', { class: 'opts' }, button('Say the task', UI.speaker, () => sayTask({ ...task, name: cleanText(name.value, TASK_NAME_MAX) || task.name }))),
+      h(
+        'div',
+        { class: 'last' },
+        sure
+          ? h('button', {
+              type: 'button',
+              class: 'bin sure press',
+              text: 'Delete this task',
+              onclick: async () => {
+                recording?.stop();
+                removeTask(state, task.id);
+                ctx.save();
+                await Promise.all([media.removeMedia('photo', task.id), media.removeMedia('voice', task.id)]).catch(() => {});
+                ctx.note('Deleted');
+                leave();
+              },
+            })
+          : h(
+              'button',
+              {
+                type: 'button',
+                class: 'opt press',
+                art: UI.trash,
+                onclick: () => {
+                  sure = true;
+                  paintExtras();
+                },
+              },
+              'Delete',
+            ),
+      ),
+    );
+  }
+
+  async function startRecording() {
+    const task = editing;
+    media.stopVoice();
+    try {
+      recording = await media.record();
+    } catch {
+      ctx.note('The microphone is not allowed');
+      return;
+    }
+    paintExtras();
+    const blob = await recording.done;
+    recording = null;
+    if (blob && state.tasks.includes(task)) {
+      try {
+        await media.setMedia('voice', task.id, blob);
+        task.voice = true;
+        ctx.save();
+      } catch {
+        ctx.note('The recording could not be saved');
+      }
+    }
+    if (extras.isConnected) paintExtras();
+  }
+
   /* ---------- details ---------- */
 
   const name = h('input', {
@@ -70,12 +232,12 @@ export function buildAdd(ctx) {
     autocomplete: 'off',
     autocapitalize: 'sentences',
     enterkeyhint: 'done',
-    placeholder: 'Or type a task',
+    placeholder: editing ? 'Task name' : 'Or type a task',
     'aria-label': 'Task name',
     oninput: () => refresh(),
     onkeydown: (e) => e.key === 'Enter' && name.blur(),
   });
-  const save = h('button', { type: 'button', class: 'go press', art: UI.plus, onclick: submit }, 'Add');
+  const save = h('button', { type: 'button', class: 'go press', art: editing ? UI.check : UI.plus, onclick: submit }, editing ? 'Save' : 'Add');
   const pictures = h('div', { class: 'opts pictures', role: 'group', 'aria-label': 'Picture' });
   const routines = h('div', { class: 'opts when', role: 'group', 'aria-label': 'When' });
   const repeats = h('div', { class: 'opts', role: 'group', 'aria-label': 'How often' });
@@ -98,12 +260,26 @@ export function buildAdd(ctx) {
   const minutesText = h('span');
   const minutes = h('span', { class: 'mins', role: 'status', art: UI.clock }, minutesText);
 
+  // Parents only: is it a must-do, and how many stars it earns.
+  const must = h('button', { type: 'button', class: 'opt press', onclick: () => ((form.must = !form.must), refresh()) }, 'Must do');
+  const fewer = h('button', { type: 'button', class: 'opt press', 'aria-label': 'Fewer stars', text: '−', onclick: () => stepStars(-1) });
+  const extra = h('button', { type: 'button', class: 'opt press', 'aria-label': 'More stars', text: '+', onclick: () => stepStars(1) });
+  const worthText = h('span');
+  const worth = h('span', { class: 'mins worth-n', role: 'status', art: UI.star }, worthText);
+  const usual = state.settings.starsPerTask;
+  const stars = () => form.stars ?? usual;
+
   const option = (label, pressed, onclick, art) =>
     h('button', { type: 'button', class: 'opt press', 'aria-pressed': String(pressed), art, onclick }, label);
 
   function stepTimer(by) {
     const at = TIMER_CHOICES.indexOf(form.minutes);
     form.minutes = TIMER_CHOICES[Math.min(TIMER_CHOICES.length - 1, Math.max(0, at + by))];
+    refresh();
+  }
+
+  function stepStars(by) {
+    form.stars = Math.min(STARS_MAX, Math.max(1, stars() + by));
     refresh();
   }
 
@@ -157,7 +333,7 @@ export function buildAdd(ctx) {
         ),
     );
     dayRow.hidden = form.repeat !== 'once';
-    const chosen = form.from ?? today;
+    const chosen = form.from && form.from > today ? form.from : today;
     dayChips.replaceChildren(
       option('Today', chosen === today, () => {
         form.from = today;
@@ -172,25 +348,40 @@ export function buildAdd(ctx) {
     minutesText.textContent = timerText(form.minutes);
     less.disabled = form.minutes === TIMER_CHOICES[0];
     more.disabled = form.minutes === TIMER_CHOICES[TIMER_CHOICES.length - 1];
+    must.setAttribute('aria-pressed', String(form.must));
+    worthText.textContent = `${stars()} ${stars() === 1 ? 'star' : 'stars'}`;
+    fewer.disabled = stars() <= 1;
+    extra.disabled = stars() >= STARS_MAX;
     save.disabled = !cleanText(name.value, TASK_NAME_MAX) || (form.repeat === 'days' && form.days.size === 0);
   }
 
-  // Adds the task and stays here with an empty form, so several can be added in a row.
+  // Adds the task and stays here with an empty form, so several can be added in a row. Saving a change goes back.
   function submit() {
     const text = cleanText(name.value, TASK_NAME_MAX);
     if (!text || (form.repeat === 'days' && !form.days.size)) return;
-    const task = addTask(state, kidId, { ...form, name: text }, today);
-    ctx.save();
     name.blur();
+    if (editing) {
+      recording?.stop();
+      editTask(state, editing, { ...form, name: text }, today);
+      ctx.save();
+      ctx.note('Saved');
+      leave();
+      return;
+    }
+    const task = addTask(state, kidId, { ...form, name: text }, today);
+    if (form.stars != null && form.stars !== usual) task.stars = form.stars;
+    ctx.save();
     name.value = '';
-    form = blank();
+    form = { ...blank(), must: form.must };
     paintTiles();
     refresh();
     ctx.note(isForDay(task, today) ? 'Added' : `Added for ${repeatText(task)}`);
   }
 
-  if (first) name.value = first.name;
+  if (editing) name.value = editing.name;
+  else if (first) name.value = first.name;
   paintTiles();
+  paintExtras();
   refresh();
 
   return h(
@@ -199,14 +390,14 @@ export function buildAdd(ctx) {
     h(
       'header',
       { class: 'bar' },
-      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }),
-      h('h1', { text: 'Add a task' }),
+      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => (recording?.stop(), leave()) }),
+      h('h1', { text: editing ? 'Edit task' : 'Add a task' }),
       h('span', { class: 'for' }, h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), h('span', { class: 'label', text: who.name })),
     ),
     h(
       'div',
       { class: 'cols' },
-      h('section', { class: 'box' }, h('h2', { text: 'Pick a task' }), tiles),
+      editing ? h('section', { class: 'box' }, h('h2', { text: 'Photo and voice' }), extras) : h('section', { class: 'box' }, h('h2', { text: 'Pick a task' }), tiles),
       h(
         'section',
         { class: 'box own' },
@@ -219,6 +410,8 @@ export function buildAdd(ctx) {
         repeats,
         days,
         dayRow,
+        parent ? h('h3', { text: 'For parents' }) : null,
+        parent ? h('div', { class: 'last grown' }, must, h('div', { class: 'step', role: 'group', 'aria-label': 'Stars' }, fewer, worth, extra)) : null,
         h('div', { class: 'last' }, h('div', { class: 'step', role: 'group', 'aria-label': 'Timer' }, less, minutes, more), save),
       ),
     ),

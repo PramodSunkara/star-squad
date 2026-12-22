@@ -1,10 +1,27 @@
 // The home screen: who is playing, today's tasks with one big Next card, things to add, what is done,
-// stars, confetti and undo.
+// stars, confetti, undo, and the cheers that follow a finished task (sticker, fun break, team bonus, new level).
 import { gsap } from 'gsap';
-import { ICONS, UI, ROUTINE_ICONS, EMBLEMS } from '../ui/art.js';
+import { ICONS, UI, ROUTINE_ICONS, EMBLEMS, STICKERS, BUDDY } from '../ui/art.js';
 import { $, h, reduce, centre } from '../ui/dom.js';
 import * as sound from './sound.js';
-import { ROUTINES, tasksFor, isDone, levelOf, starsFor, complete, undoComplete, addTask, removeTask } from './model.js';
+import * as speech from './speech.js';
+import * as media from './media.js';
+import {
+  ROUTINES,
+  CHALLENGES,
+  tasksFor,
+  pendingFor,
+  pickTask,
+  isDone,
+  levelOf,
+  starsFor,
+  finishTask,
+  undoFinish,
+  teamNews,
+  levelNews,
+  addTask,
+  removeTask,
+} from './model.js';
 import { PRESETS } from './presets.js';
 
 const IDEAS_MAX = 6; // ready-made tasks offered on the home screen at once
@@ -17,6 +34,8 @@ let burstRun = 0;
 let riderAt = null; // where the progress rider last sat, so it can travel from there
 let undoTimer;
 const shown = {}; // the star count on screen, which trails the real one while a star is flying
+const cheers = {}; // child -> the cheers waiting to be shown on his own screen
+let cheer = null; // the cheer on screen now: { el, back }
 
 export function init(context) {
   ctx = context;
@@ -29,6 +48,7 @@ const kid = () => ctx.state.kids[ctx.state.active];
 // Clears anything in flight. Called when leaving the home screen or changing child.
 export function reset() {
   hideUndo();
+  dropCheer(false);
   burstRun += 1;
   gsap.killTweensOf([...$('fx').children]);
   $('fx').replaceChildren();
@@ -47,10 +67,25 @@ export function holdBack(id, earned) {
 }
 
 // After a task was finished somewhere else (the timer): stars fly, confetti falls, Undo is offered.
-export function celebrate(task, earned, day) {
-  burst(centre($('main').querySelector('.now .swipe') ?? $('main')), earned);
+export function celebrate(task, out, day) {
+  burst(centre($('main').querySelector('.now .swipe') ?? $('main')), out.earned);
   confetti();
-  showUndo(() => undoComplete(ctx.state, task, day));
+  showUndo(() => undoFinish(ctx.state, task, day, out));
+  queueCheers(task.kid, out);
+  showCheers(CHEER_WAIT);
+}
+
+// The picture for a task: the child's own photo when there is one, else the drawn picture.
+export function picOf(task, extra = '') {
+  const photo = task.photo ? media.urlOf('photo', task.id) : null;
+  if (photo) return h('div', { class: `pic photo${extra}` }, h('img', { src: photo, alt: '', draggable: 'false' }));
+  return h('div', { class: `pic${extra}`, art: ICONS[task.icon] ?? ICONS.other });
+}
+
+// Says a task out loud: the parent's recording when there is one, else the iPad's voice.
+export function sayTask(task) {
+  if (task.voice && media.playVoice(task.id)) return;
+  speech.say(`${task.name}!`, ctx.state.settings.voice);
 }
 
 /* ---------- top bar ---------- */
@@ -76,8 +111,8 @@ export function renderTop() {
       ),
     ),
     h(
-      'div',
-      { class: 'score', 'aria-label': `${count} stars, level ${level}` },
+      'button',
+      { type: 'button', class: 'score press', 'aria-label': `${count} stars, level ${level}. My stars`, onclick: () => !busy && ctx.go('stars') },
       h('span', { class: 'count', id: 'count', art: UI.star }, h('span', { id: 'count-n', text: String(count) })),
       h('span', { class: 'level' }, h('span', { text: `Level ${level}` }), h('span', { class: 'bar' }, fill)),
     ),
@@ -125,7 +160,7 @@ export function placeRider(animate) {
 function buildCard(task, isNext) {
   const little = ctx.state.active === 'little';
   const wrap = h('div', { class: `swipe ${isNext ? 'next' : 'tile'}`, dataset: { id: task.id } });
-  const pic = h('div', { class: `pic${isNext ? ' vt-pic' : ''}`, art: ICONS[task.icon] ?? ICONS.other });
+  const pic = picOf(task, isNext ? ' vt-pic' : '');
   const worth = starsFor(ctx.state, task);
   const chips =
     task.minutes || worth > 1
@@ -166,7 +201,7 @@ function buildCard(task, isNext) {
   }
 
   wrap.append(h('div', { class: 'under', art: UI.check }), card);
-  makeSwipeable(wrap, card, task);
+  makeSwipeable(wrap, card, task, isNext);
   return wrap;
 }
 
@@ -280,7 +315,7 @@ export function buildHome() {
   const { state, today } = ctx;
   const all = tasksFor(state, state.active, today);
   const log = state.done[today] ?? {};
-  const pending = all.filter((task) => !isDone(state, task, today));
+  const pending = pendingFor(state, state.active, today); // the task he picked comes first
   const finished = all.filter((task) => isDone(state, task, today)).sort((a, b) => (log[b.id]?.at ?? 0) - (log[a.id]?.at ?? 0));
   const next = pending[0];
   const rest = pending.slice(1);
@@ -333,7 +368,9 @@ function renderMain() {
 
 /* ---------- swipe a card away ---------- */
 
-function makeSwipeable(wrap, card, task) {
+// The big card swipes right to finish. A small card does too, and a tap on it or a drag to the left
+// makes it the big card, so any task can be done next (and its timer started).
+function makeSwipeable(wrap, card, task, isNext) {
   const under = wrap.querySelector('.under');
   let pointer = null;
   let startX = 0;
@@ -375,12 +412,13 @@ function makeSwipeable(wrap, card, task) {
       }
     }
     if (!dragging) return;
-    // Follows the finger to the right. To the left it resists, so a card cannot be lost by mistake.
-    dx = mx > 0 ? mx : mx * 0.2;
+    // Follows the finger to the right. To the left the big card resists, so it cannot be lost by mistake;
+    // a small card follows, because left is the way to the big card's place.
+    dx = mx > 0 || !isNext ? mx : mx * 0.2;
     speed = (e.clientX - lastX) / Math.max(1, e.timeStamp - lastT);
     lastX = e.clientX;
     lastT = e.timeStamp;
-    gsap.set(card, { x: dx, rotation: dx / 45 });
+    gsap.set(card, { x: dx, rotation: dx > 0 ? dx / 45 : 0 });
     gsap.set(under, { opacity: Math.min(1, Math.max(0, dx / 110)) });
   });
 
@@ -388,17 +426,28 @@ function makeSwipeable(wrap, card, task) {
     if (e.pointerId !== pointer) return;
     pointer = null;
     if (!dragging) {
-      if (!decided && e.type === 'pointerup' && ctx.state.active === 'little' && e.target.closest('.pic') && !reduce.matches) {
-        // Little brother taps a picture: it answers. The spoken task name goes here once the voice is chosen.
-        gsap.fromTo(e.target.closest('.pic'), { scale: 0.92 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' });
+      if (decided || e.type !== 'pointerup') return; // it was a scroll, or the touch was taken away
+      const little = kid().readAloud;
+      if (isNext) {
+        // A tap on the big picture: it answers, and says the task for a boy who cannot read yet.
+        const pic = e.target.closest('.pic');
+        if (!pic) return;
+        if (little) sayTask(task);
+        if (!reduce.matches) gsap.fromTo(pic, { scale: 0.92 }, { scale: 1, duration: 0.5, ease: 'back.out(3)' });
+        return;
       }
+      if (little) sayTask(task);
+      pickCard(task);
       return;
     }
     dragging = false;
     const far = dx > card.offsetWidth * 0.35;
     const flick = speed > 0.6 && dx > 40;
+    const left = !isNext && (dx < -Math.min(90, card.offsetWidth * 0.3) || (speed < -0.6 && dx < -30));
     if (e.type === 'pointerup' && (far || flick)) {
       completeTask(task, wrap, { speed });
+    } else if (e.type === 'pointerup' && left) {
+      pickCard(task);
     } else {
       gsap.to(card, { x: 0, rotation: 0, duration: 0.55, ease: 'back.out(1.7)' });
       gsap.to(under, { opacity: 0, duration: 0.2 });
@@ -406,6 +455,19 @@ function makeSwipeable(wrap, card, task) {
   };
   card.addEventListener('pointerup', release);
   card.addEventListener('pointercancel', release);
+}
+
+// A small card becomes the big one. The card that was big goes back into the list.
+function pickCard(task) {
+  if (busy) return;
+  const { state, today } = ctx;
+  hideUndo();
+  const before = cardRects();
+  pickTask(state, state.active, task.id, today);
+  ctx.save();
+  sound.play('switch');
+  renderMain();
+  settle(before);
 }
 
 function cardRects() {
@@ -454,15 +516,151 @@ async function completeTask(task, wrap, { speed = 0 } = {}) {
     });
   }
   // Stars are given straight away and saved straight away.
-  const earned = complete(state, task, today, Date.now());
+  const out = finishTask(state, task, today, Date.now());
+  if (!out) {
+    busy = false;
+    renderMain();
+    return;
+  }
   ctx.save();
   sound.play('done');
   renderMain();
   settle(before);
-  burst(from, earned);
+  burst(from, out.earned);
   confetti();
-  showUndo(() => undoComplete(state, task, today));
+  showUndo(() => undoFinish(state, task, today, out));
+  queueCheers(task.kid, out);
+  showCheers(CHEER_WAIT);
   busy = false;
+}
+
+/* ---------- cheers: sticker, fun break, team bonus, new level ---------- */
+
+const CHEER_WAIT = 1500; // the stars land first
+
+// What followed from a finished task, kept for the boy it belongs to until he is on his own screen.
+export function queueCheers(kidId, out) {
+  const list = (cheers[kidId] ??= []);
+  if (out.treat) list.push({ kind: out.treat.kind, id: out.treat.id });
+  if (out.team) list.push({ kind: 'team', stars: out.team });
+  if (out.level) list.push({ kind: 'level', level: out.level });
+}
+
+// Called when a boy's home screen is shown: news that reached him while he was away (his brother finished the
+// team goal, or the bonus took him to a new level), then whatever is waiting.
+export function arrive() {
+  const { state, today } = ctx;
+  const id = state.active;
+  const list = (cheers[id] ??= []);
+  const bonus = teamNews(state, id, today);
+  if (bonus && !list.some((item) => item.kind === 'team')) list.push({ kind: 'team', stars: bonus });
+  const level = levelNews(state, id);
+  if (level) list.push({ kind: 'level', level });
+  if (bonus || level) ctx.save();
+  showCheers(600);
+}
+
+let cheerTimer;
+function showCheers(wait = 0) {
+  clearTimeout(cheerTimer);
+  cheerTimer = setTimeout(() => {
+    const id = ctx.state.active;
+    const onHome = document.body.dataset.screen === 'home';
+    if (cheer || !onHome || !cheers[id]?.length) return;
+    openCheer(cheers[id].shift());
+  }, wait);
+}
+
+function cheerBody(item) {
+  const who = kid();
+  if (item.kind === 'sticker') {
+    return { sound: 'treat', title: 'New sticker!', say: 'A new sticker!', pic: h('div', { class: 'prize sticker', art: STICKERS[item.id] }), button: 'Yay!' };
+  }
+  if (item.kind === 'challenge') {
+    const challenge = CHALLENGES.find((entry) => entry.id === item.id) ?? CHALLENGES[0];
+    return {
+      sound: 'treat',
+      title: 'Fun break!',
+      say: `Fun break! ${challenge.text}`,
+      pic: h('div', { class: `prize buddy ${challenge.move}`, art: BUDDY }),
+      text: challenge.text,
+      button: 'Done!',
+    };
+  }
+  if (item.kind === 'team') {
+    return {
+      sound: 'team',
+      title: 'Team bonus!',
+      say: 'Team bonus! You both finished!',
+      pic: h(
+        'div',
+        { class: 'prize pair' },
+        ...Object.values(ctx.state.kids).map((each) => h('span', { class: 'emblem', art: EMBLEMS[each.theme] })),
+        h('span', { class: 'plus', art: UI.star }, `+${item.stars}`),
+      ),
+      text: 'You both finished today',
+      button: 'Yay!',
+    };
+  }
+  return {
+    sound: 'level',
+    title: `Level ${item.level}!`,
+    say: `Level ${item.level}! Well done, ${who.name}!`,
+    pic: h('div', { class: 'prize medal', art: UI.star }, h('span', { text: String(item.level) })),
+    button: 'Yay!',
+  };
+}
+
+function openCheer(item) {
+  const body = cheerBody(item);
+  const back = h('div', { class: 'sheet-back' });
+  const el = h(
+    'div',
+    { class: 'sheet cheer', role: 'dialog', 'aria-modal': 'true', 'aria-label': body.title },
+    h('h2', { text: body.title }),
+    body.pic,
+    body.text ? h('p', { class: 'cheer-text', text: body.text }) : null,
+    h('button', { type: 'button', class: 'done-btn press', art: UI.check, onclick: closeCheer }, body.button),
+  );
+  $('app').append(back, el);
+  el.getBoundingClientRect(); // so it slides up from below instead of just appearing
+  back.classList.add('open');
+  el.classList.add('open');
+  cheer = { el, back };
+  sound.play(body.sound);
+  if (kid().readAloud) speech.say(body.say, ctx.state.settings.voice);
+  if (!reduce.matches) {
+    gsap.fromTo(body.pic, { scale: 0.6, rotation: -8 }, { scale: 1, rotation: 0, duration: 0.7, delay: 0.15, ease: 'back.out(2.2)' });
+    if (item.kind !== 'challenge') confetti();
+  }
+}
+
+function closeCheer() {
+  if (!cheer) return;
+  const { el, back } = cheer;
+  cheer = null;
+  speech.hush();
+  el.classList.remove('open');
+  back.classList.remove('open');
+  setTimeout(() => {
+    el.remove();
+    back.remove();
+  }, 450);
+  // The count on screen catches up with any bonus stars, then the next cheer comes.
+  sync(ctx.state.active);
+  if ($('count-n')) setShown(ctx.state.active);
+  showCheers(500);
+}
+
+// Takes any open cheer off the screen at once: the screen is changing, or the task was undone.
+function dropCheer(forget) {
+  clearTimeout(cheerTimer);
+  if (forget) cheers[ctx.state.active] = [];
+  if (!cheer) return;
+  cheer.el.remove();
+  cheer.back.remove();
+  cheer = null;
+  speech.hush();
 }
 
 /* ---------- stars ---------- */
@@ -473,7 +671,7 @@ function setShown(id) {
   const { level, part } = levelOf(count, ctx.state.settings);
   $('count-n').textContent = String(count);
   const score = $('top').querySelector('.score');
-  score.setAttribute('aria-label', `${count} stars, level ${level}`);
+  score.setAttribute('aria-label', `${count} stars, level ${level}. My stars`);
   score.querySelector('.level span').textContent = `Level ${level}`;
   gsap.to(score.querySelector('.bar i'), { scaleX: Math.max(0.04, part), duration: 0.4, ease: 'power4.out' });
 }
@@ -572,6 +770,7 @@ function showUndo(undo) {
   pill.append('Undo');
   pill.onclick = () => {
     const before = cardRects();
+    dropCheer(true); // what the task unlocked goes back with it
     undo();
     ctx.save();
     reset();

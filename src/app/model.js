@@ -1,7 +1,7 @@
 // The rules of the app as plain functions: no screen, no storage.
 // Names typed on the iPad live only in the saved data on that iPad, never in this code.
 
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 
 export const ROUTINES = [
   { id: 'morning', label: 'Morning' },
@@ -19,6 +19,40 @@ export const EXTEND_STEPS = [1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60]; // any othe
 export const MONTHS_AHEAD = 3; // how far ahead a one-day task can be planned
 export const STARS_MAX = 5; // the most stars a parent can give one task
 export const WARN_MS = 60_000; // the warning chime plays this long before the end
+export const THEMES = ['space', 'cars', 'dinos', 'animals'];
+export const THEME_LABELS = { space: 'Space', cars: 'Cars', dinos: 'Dinosaurs', animals: 'Animals' };
+export const KEEP_DAYS = 60; // the done log keeps this many days
+export const STREAK_DAYS = 400; // the most days kept for one routine's streak
+export const LEVELS = 5; // how many level steps a parent can set
+export const VOICE_RATES = [0.9, 1, 1.1, 1.2, 1.3]; // read-aloud speeds a parent can pick
+
+// Surprise stickers, by theme. The pictures are in art.js under the same names.
+export const STICKER_IDS = {
+  space: ['rocket', 'planet', 'astronaut', 'moon', 'comet', 'alien'],
+  cars: ['racer', 'truck', 'bus', 'cone', 'flag', 'wheel'],
+  dinos: ['rex', 'egg', 'bronto', 'footprint', 'volcano', 'fern'],
+  animals: ['lion', 'elephant', 'penguin', 'frog', 'owl', 'fox'],
+};
+
+// Silly things to do away from the screen. `move` picks how the star buddy moves on the card.
+export const CHALLENGES = [
+  { id: 'frog', text: '10 frog jumps!', move: 'jump' },
+  { id: 'star', text: '5 star jumps!', move: 'jump' },
+  { id: 'kangaroo', text: 'Hop like a kangaroo!', move: 'jump' },
+  { id: 'spin', text: 'Spin around 3 times!', move: 'spin' },
+  { id: 'helicopter', text: 'Be a helicopter!', move: 'spin' },
+  { id: 'sky', text: 'Reach for the sky!', move: 'stretch' },
+  { id: 'toes', text: 'Touch your toes 5 times!', move: 'stretch' },
+  { id: 'giraffe', text: 'Stretch tall like a giraffe!', move: 'stretch' },
+  { id: 'flamingo', text: 'Stand like a flamingo!', move: 'tilt' },
+  { id: 'statue', text: 'Freeze like a statue!', move: 'tilt' },
+  { id: 'tiptoe', text: 'Tiptoe like a mouse!', move: 'tilt' },
+  { id: 'march', text: 'March like a robot!', move: 'march' },
+  { id: 'dance', text: 'Do a silly dance!', move: 'march' },
+  { id: 'penguin', text: 'Waddle like a penguin!', move: 'march' },
+  { id: 'roar', text: 'Roar like a dinosaur!', move: 'march' },
+  { id: 'hug', text: 'Give someone a big hug!', move: 'stretch' },
+];
 
 export function freshState() {
   return {
@@ -31,17 +65,28 @@ export function freshState() {
       levels: [10, 25, 50, 100, 200],
       levelStep: 150,
       rolloverHour: 4,
+      teamBonus: 2, // stars each boy gets when both finish their day
+      voice: { name: null, rate: 1.1, pitch: 1.2 }, // read aloud; null is the iPad's own choice of voice
     },
     active: 'big',
     kids: {
-      big: { name: '', theme: 'space', stars: 0 },
-      little: { name: '', theme: 'cars', stars: 0 },
+      big: freshKid('space', false),
+      little: freshKid('cars', true),
     },
     tasks: [],
     done: {}, // day -> task id -> { at, stars }
     timers: { big: null, little: null }, // one running timer per child, see startTimer
+    streaks: { big: {}, little: {} }, // child -> routine -> the days that routine was finished, oldest first
+    treats: {}, // day -> child -> routine -> { kind, id }: the fun break that routine unlocked
+    team: {}, // day -> { stars, seen }: the bonus for both finishing, and who has been shown it
+    picked: { big: null, little: null }, // the task a child chose to do next: { taskId, day }
     nextId: 1,
   };
+}
+
+// `topLevel` is the highest level already celebrated. `treats` counts fun breaks, so stickers and challenges take turns.
+export function freshKid(theme, readAloud) {
+  return { name: '', theme, stars: 0, topLevel: 1, readAloud, stickers: [], treats: 0, lastChallenge: null };
 }
 
 /* ---------- days ---------- */
@@ -84,9 +129,14 @@ export function dayText(day) {
   return `${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]}`;
 }
 
+// Is this text a real day, written like 2026-12-25?
+export function isDay(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && keyOf(dateOf(value)) === value;
+}
+
 // A day typed or picked for a one-day task: a real day from today to the last plan day, or null.
 export function planDay(value, today) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value)) || keyOf(dateOf(value)) !== value) return null;
+  if (!isDay(value)) return null;
   return value >= today && value <= lastPlanDay(today) ? value : null;
 }
 
@@ -110,6 +160,8 @@ export function addTask(state, kidId, fields, day) {
     stars: null, // set by a parent; null means the usual number from settings
     must: fields.must ?? true,
     preset: fields.preset ?? null,
+    photo: false, // a photo and a recorded voice are kept beside the saved data, see media.js
+    voice: false,
     created: day,
     doneDay: null, // for a one-off task: the day it was finished
   };
@@ -137,7 +189,8 @@ export function isForDay(task, day) {
 
 export function isDone(state, task, day) {
   if (task.repeat === 'once') return task.doneDay != null;
-  return Boolean(state.done[day]?.[task.id]);
+  const entry = state.done[day]?.[task.id];
+  return Boolean(entry && !entry.redo); // `redo`: a parent sent it back
 }
 
 // That day's tasks for one child, in routine order, then in the order they were added.
@@ -146,6 +199,20 @@ export function tasksFor(state, kidId, day) {
   return state.tasks
     .filter((task) => task.kid === kidId && isForDay(task, day))
     .sort((a, b) => rank(a) - rank(b) || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+}
+
+// The tasks still to do that day, in the order they are done: the one the child picked first, then the rest.
+export function pendingFor(state, kidId, day) {
+  const pending = tasksFor(state, kidId, day).filter((task) => !isDone(state, task, day));
+  const picked = state.picked[kidId];
+  const at = picked?.day === day ? pending.findIndex((task) => task.id === picked.taskId) : -1;
+  if (at > 0) pending.unshift(...pending.splice(at, 1));
+  return pending;
+}
+
+// A child chooses which task to do next. It becomes the big card until it is done or the day ends.
+export function pickTask(state, kidId, taskId, day) {
+  state.picked[kidId] = taskId ? { taskId, day } : null;
 }
 
 // How many stars this task earns: the parent's choice for it, or the usual number.
@@ -158,22 +225,63 @@ export function setStars(state, task, stars) {
 }
 
 // `onTime` adds the bonus star for finishing before the timer ran out.
+// Answers the stars earned, or null when the task was already done.
+// A task a parent sent back earns nothing new: its stars were given the first time.
 export function complete(state, task, day, at, onTime = false) {
-  if (isDone(state, task, day)) return 0;
+  if (isDone(state, task, day)) return null;
+  const sentBack = state.done[day]?.[task.id];
+  if (task.repeat === 'once') task.doneDay = day;
+  if (state.timers[task.kid]?.taskId === task.id) state.timers[task.kid] = null;
+  if (sentBack) {
+    state.done[day][task.id] = { at, stars: sentBack.stars, again: true };
+    return 0;
+  }
   const stars = starsFor(state, task) + (onTime ? state.settings.onTimeBonus : 0);
   (state.done[day] ??= {})[task.id] = { at, stars };
-  if (task.repeat === 'once') task.doneDay = day;
   state.kids[task.kid].stars += stars;
-  if (state.timers[task.kid]?.taskId === task.id) state.timers[task.kid] = null;
   return stars;
 }
 
 export function undoComplete(state, task, day) {
   const entry = state.done[day]?.[task.id];
-  if (!entry) return;
-  delete state.done[day][task.id];
+  if (!entry || entry.redo) return;
   if (task.repeat === 'once') task.doneDay = null;
+  if (entry.again) {
+    state.done[day][task.id] = { at: entry.at, stars: entry.stars, redo: true };
+    return;
+  }
+  delete state.done[day][task.id];
   state.kids[task.kid].stars -= entry.stars;
+}
+
+// A parent sends a finished task back to be done again. No stars are taken away.
+export function sendBack(state, task, day) {
+  const entry = state.done[day]?.[task.id];
+  if (!entry || entry.redo) return false;
+  state.done[day][task.id] = { at: entry.at, stars: entry.stars, redo: true };
+  if (task.repeat === 'once') task.doneDay = null;
+  syncDay(state, day);
+  return true;
+}
+
+// A parent changes a task. The name, picture, routine, days, timer, must-do and stars can all change.
+export function editTask(state, task, fields, day) {
+  const wasDone = isDone(state, task, day);
+  task.name = cleanText(fields.name, TASK_NAME_MAX) || task.name;
+  task.icon = fields.icon;
+  task.routine = fields.routine;
+  task.repeat = fields.repeat;
+  task.days = fields.repeat === 'days' ? [...fields.days].sort() : [];
+  task.from = fields.repeat === 'once' && fields.from > day ? fields.from : null;
+  task.minutes = fields.minutes ?? 0;
+  task.must = Boolean(fields.must);
+  task.stars = fields.stars == null ? null : Math.min(STARS_MAX, Math.max(1, Math.round(fields.stars)));
+  if (fields.preset !== undefined) task.preset = fields.preset;
+  task.doneDay = task.repeat === 'once' && wasDone ? (task.doneDay ?? day) : null;
+  for (const [kidId, timer] of Object.entries(state.timers)) {
+    if (timer?.taskId === task.id) state.timers[kidId] = null;
+  }
+  syncDay(state, day);
 }
 
 export function repeatText(task) {
@@ -260,4 +368,248 @@ export function levelOf(stars, { levels, levelStep }) {
   const passed = levels.filter((n) => stars >= n).length;
   const from = passed ? levels[passed - 1] : 0;
   return { level: passed + 1, part: (stars - from) / (levels[passed] - from) };
+}
+
+/* ---------- routines, streaks ---------- */
+
+// The tasks that decide whether a set is finished: the must-do ones, or all of them when none is marked.
+function needed(tasks) {
+  const must = tasks.filter((task) => task.must);
+  return must.length ? must : tasks;
+}
+
+export function routineDone(state, kidId, routine, day) {
+  const need = needed(tasksFor(state, kidId, day).filter((task) => task.routine === routine));
+  return need.length > 0 && need.every((task) => isDone(state, task, day));
+}
+
+// Has this child finished his whole day?
+export function dayDone(state, kidId, day) {
+  const need = needed(tasksFor(state, kidId, day));
+  return need.length > 0 && need.every((task) => isDone(state, task, day));
+}
+
+// Keeps the streak record for one day in step with what is done. Safe to call as often as wanted.
+export function syncDay(state, day) {
+  for (const kidId of Object.keys(state.kids)) {
+    const mine = (state.streaks[kidId] ??= {});
+    for (const { id } of ROUTINES) {
+      const days = (mine[id] ??= []);
+      const at = days.indexOf(day);
+      const done = routineDone(state, kidId, id, day);
+      if (done && at < 0) {
+        days.push(day);
+        days.sort();
+        if (days.length > STREAK_DAYS) days.splice(0, days.length - STREAK_DAYS);
+      } else if (!done && at >= 0) {
+        days.splice(at, 1);
+      }
+    }
+  }
+}
+
+// Was this routine on the list that day? Judged by the repeating tasks as they are now.
+function wasPlanned(state, kidId, routine, day) {
+  return state.tasks.some(
+    (task) =>
+      task.kid === kidId &&
+      task.routine === routine &&
+      task.repeat !== 'once' &&
+      task.created <= day &&
+      (task.repeat === 'daily' || task.days.includes(weekdayOf(day))),
+  );
+}
+
+const weekOf = (day) => dayPlus(day, -((weekdayOf(day) + 6) % 7)); // the Monday of that week
+
+// Days in a row this routine was finished. Days it was not on the list do not count either way,
+// today is not a miss until it is over, and one missed day in each week (Monday to Sunday) is forgiven.
+export function streakOf(state, kidId, routine, today) {
+  const days = state.streaks[kidId]?.[routine] ?? [];
+  if (!days.length) return 0;
+  const have = new Set(days);
+  const forgiven = new Set();
+  let count = 0;
+  for (let day = today; day >= days[0]; day = dayPlus(day, -1)) {
+    if (have.has(day)) {
+      count += 1;
+      continue;
+    }
+    if (day === today || !wasPlanned(state, kidId, routine, day)) continue;
+    const week = weekOf(day);
+    if (forgiven.has(week)) break;
+    forgiven.add(week);
+  }
+  return count;
+}
+
+// The best streak to show a child: his longest running one, with its routine.
+export function streaksFor(state, kidId, today) {
+  return ROUTINES.map((routine) => ({ routine, days: streakOf(state, kidId, routine.id, today) }));
+}
+
+/* ---------- fun breaks, team goal, levels ---------- */
+
+const pick = (list, rand) => list[Math.min(list.length - 1, Math.floor(rand() * list.length))];
+
+// A routine's must-do tasks are done: a surprise sticker or a silly challenge, once per routine per day.
+// Stickers and challenges take turns. Stickers come from the child's own theme first.
+function giveTreat(state, kidId, routine, day, rand) {
+  const kid = state.kids[kidId];
+  const owned = new Set(kid.stickers.map((sticker) => sticker.id));
+  const left = (ids) => ids.filter((id) => !owned.has(id));
+  const own = left(STICKER_IDS[kid.theme] ?? []);
+  const pool = own.length ? own : left(Object.values(STICKER_IDS).flat());
+  let treat;
+  if (kid.treats % 2 === 0 && pool.length) {
+    treat = { kind: 'sticker', id: pick(pool, rand) };
+    kid.stickers.push({ id: treat.id, day });
+  } else {
+    const others = CHALLENGES.filter((challenge) => challenge.id !== kid.lastChallenge);
+    treat = { kind: 'challenge', id: pick(others, rand).id, before: kid.lastChallenge };
+    kid.lastChallenge = treat.id;
+  }
+  kid.treats += 1;
+  ((state.treats[day] ??= {})[kidId] ??= {})[routine] = treat;
+  return treat;
+}
+
+// Finishing a task, with everything that follows from it. Answers null when it was already done, else
+// { earned, treat, team, level }: the stars, a fun break if the routine is now finished, the team bonus if
+// both boys are now finished, and a new level if one was reached. Hand the answer to undoFinish to take it back.
+export function finishTask(state, task, day, at, onTime = false, rand = Math.random) {
+  const earned = complete(state, task, day, at, onTime);
+  if (earned == null) return null;
+  const kid = state.kids[task.kid];
+  const out = { earned, treat: null, team: 0, level: null, topLevel: kid.topLevel };
+  syncDay(state, day);
+  if (routineDone(state, task.kid, task.routine, day) && !state.treats[day]?.[task.kid]?.[task.routine]) {
+    out.treat = giveTreat(state, task.kid, task.routine, day, rand);
+  }
+  const bonus = state.settings.teamBonus;
+  if (bonus > 0 && !state.team[day] && Object.keys(state.kids).every((id) => dayDone(state, id, day))) {
+    state.team[day] = { stars: bonus, seen: [task.kid] };
+    for (const who of Object.values(state.kids)) who.stars += bonus;
+    out.team = bonus;
+  }
+  const { level } = levelOf(kid.stars, state.settings);
+  if (level > kid.topLevel) {
+    kid.topLevel = level;
+    out.level = level;
+  }
+  return out;
+}
+
+export function undoFinish(state, task, day, out) {
+  const kid = state.kids[task.kid];
+  if (out.team) {
+    for (const who of Object.values(state.kids)) who.stars -= out.team;
+    delete state.team[day];
+  }
+  if (out.treat) {
+    delete state.treats[day]?.[task.kid]?.[task.routine];
+    kid.treats -= 1;
+    if (out.treat.kind === 'sticker') kid.stickers = kid.stickers.filter((sticker) => sticker.id !== out.treat.id);
+    else kid.lastChallenge = out.treat.before ?? null;
+  }
+  kid.topLevel = out.topLevel;
+  undoComplete(state, task, day);
+  syncDay(state, day);
+}
+
+// The team bonus this child has not been shown yet (his brother finished last), or 0. Marks it as shown.
+export function teamNews(state, kidId, day) {
+  const team = state.team[day];
+  if (!team || team.seen.includes(kidId)) return 0;
+  team.seen.push(kidId);
+  return team.stars;
+}
+
+// A level this child reached while away from his screen (the team bonus), or null. Marks it as celebrated.
+export function levelNews(state, kidId) {
+  const kid = state.kids[kidId];
+  const { level } = levelOf(kid.stars, state.settings);
+  if (level <= kid.topLevel) return null;
+  kid.topLevel = level;
+  return level;
+}
+
+// Stars still needed for the next level.
+export function starsToNext(stars, { levels, levelStep }) {
+  const last = levels[levels.length - 1];
+  if (stars >= last) return levelStep - ((stars - last) % levelStep);
+  return levels.find((n) => stars < n) - stars;
+}
+
+/* ---------- parent views ---------- */
+
+// Today's finished tasks for one child, newest first, for the parent's check.
+export function doneToday(state, kidId, day) {
+  const log = state.done[day] ?? {};
+  return tasksFor(state, kidId, day)
+    .filter((task) => isDone(state, task, day))
+    .map((task) => ({ task, at: log[task.id]?.at ?? 0, stars: log[task.id]?.stars ?? 0 }))
+    .sort((a, b) => b.at - a.at);
+}
+
+// The seven days before today: for each repeating task, how often it was due and how often it was skipped.
+// Most skipped first. Tasks that were never due are left out.
+export function weekReport(state, kidId, today) {
+  const days = Array.from({ length: 7 }, (_, i) => dayPlus(today, -(i + 1)));
+  return state.tasks
+    .filter((task) => task.kid === kidId && task.repeat !== 'once')
+    .map((task) => {
+      const due = days.filter((day) => day >= task.created && (task.repeat === 'daily' || task.days.includes(weekdayOf(day))));
+      const missed = due.filter((day) => {
+        const entry = state.done[day]?.[task.id];
+        return !entry || entry.redo;
+      });
+      return { task, due: due.length, missed: missed.length };
+    })
+    .filter((row) => row.due > 0)
+    .sort((a, b) => b.missed - a.missed || a.task.name.localeCompare(b.task.name));
+}
+
+// Drops records too old to be shown anywhere. Stars and streaks are not touched.
+export function prune(state, today) {
+  const oldest = dayPlus(today, -KEEP_DAYS);
+  let dropped = false;
+  for (const record of [state.done, state.treats, state.team]) {
+    for (const day of Object.keys(record)) {
+      if (day < oldest) {
+        delete record[day];
+        dropped = true;
+      }
+    }
+  }
+  return dropped;
+}
+
+/* ---------- settings ---------- */
+
+const whole = (value, min, max, fallback) => (Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Math.round(Number(value)))) : fallback);
+
+// Settings as a parent may set them: every number inside its limits, level steps rising.
+export function cleanSettings(raw = {}) {
+  const base = freshState().settings;
+  const levels = [];
+  const given = Array.isArray(raw.levels) ? raw.levels : base.levels;
+  for (let i = 0; i < LEVELS; i += 1) {
+    const least = i ? levels[i - 1] + 5 : 5;
+    levels.push(whole(given[i], least, 5000, Math.max(least, base.levels[i])));
+  }
+  const voice = raw.voice ?? {};
+  return {
+    starsPerTask: whole(raw.starsPerTask, 1, STARS_MAX, base.starsPerTask),
+    onTimeBonus: whole(raw.onTimeBonus, 0, 3, base.onTimeBonus),
+    levels,
+    levelStep: whole(raw.levelStep, 25, 1000, base.levelStep),
+    rolloverHour: whole(raw.rolloverHour, 0, 6, base.rolloverHour),
+    teamBonus: whole(raw.teamBonus, 0, 5, base.teamBonus),
+    voice: {
+      name: typeof voice.name === 'string' ? voice.name.slice(0, 80) : null,
+      rate: VOICE_RATES.includes(voice.rate) ? voice.rate : base.voice.rate,
+      pitch: [1, 1.2].includes(voice.pitch) ? voice.pitch : base.voice.pitch,
+    },
+  };
 }

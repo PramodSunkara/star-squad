@@ -129,6 +129,37 @@ export const UI = {
   plus: svg('0 0 24 24', line('M12 5v14M5 12h14')),
   trash: svg('0 0 24 24', line('M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 12.500h9l1-12.500M10 11v5M14 11v5')),
   erase: svg('0 0 24 24', line('M9 5.500h10.500v13H9L3.500 12zM12 9.500l5 5M17 9.500l-5 5')),
+  pencil: svg('0 0 24 24', line('M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500zM13.500 7l3.500 3.500')),
+  camera: svg(
+    '0 0 24 24',
+    `${line('M4 8.500h3.500L9 6h6l1.500 2.500H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1z')}<circle cx="12" cy="13.500" r="3.200" fill="none" stroke="currentColor" stroke-width="2.800"/>`,
+  ),
+  mic: svg(
+    '0 0 24 24',
+    `<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>${line('M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3M8.500 21h7')}`,
+  ),
+  speaker: svg(
+    '0 0 24 24',
+    `<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z" fill="currentColor" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/>${line('M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11')}`,
+  ),
+  stop: svg('0 0 24 24', `<rect x="6" y="6" width="12" height="12" rx="3" fill="currentColor"/>`),
+  redo: svg('0 0 24 24', line('M15 7l4.500 4.500L15 16M19 11.500h-9a5 5 0 0 0 0 10h2')),
+  save: svg('0 0 24 24', line('M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19.500h14')),
+  open: svg('0 0 24 24', line('M12 15V4M7.500 8.500 12 4l4.500 4.500M5 19.500h14')),
+  gear: svg(
+    '0 0 24 24',
+    `<circle cx="12" cy="12" r="3.200" fill="none" stroke="currentColor" stroke-width="2.800"/>${line('M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100')}`,
+  ),
+  flame: svg(
+    '0 0 24 24',
+    `<path d="M12 2.500c1 3.500 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 .800-3.300 2-4.500.300 1.500 1 2.300 2 2.800-.500-3.300.300-6.300 1.500-9.300z" fill="#FF7A59" stroke="#C2410C" stroke-width="1.400" stroke-linejoin="round"/>
+    <path d="M12 12.500c.600 1.500 2.300 2.300 2.300 4.200a2.300 2.300 0 0 1-4.600 0c0-1.700 1.500-2.600 2.300-4.200z" fill="#FFC83D"/>`,
+  ),
+  team: svg(
+    '0 0 24 24',
+    `<circle cx="8" cy="8" r="3.500" fill="currentColor"/><circle cx="16.500" cy="8.500" r="3" fill="currentColor"/>
+    <path d="M2 20c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500z" fill="currentColor"/><path d="M15.500 20c0-2.500-.700-4.500-2-6 .900-.400 1.900-.500 3-.500 3.200 0 5.500 2.300 5.500 6.500z" fill="currentColor"/>`,
+  ),
   starOff: svg(
     '0 0 24 24',
     `<path d="M12 2.300l2.900 6.200 6.800.800-5 4.700 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.700 6.800-.800z" fill="#FFFFFF" stroke="currentColor" stroke-width="1.600" stroke-linejoin="round"/>`,
@@ -182,6 +213,19 @@ const dinoBody = (main, dark, spot, eye) => `<path d="M4 47c7 1 11-3 14-9l7 8c-6
   <circle cx="23" cy="38" r="3" fill="${spot}"/>
   <circle cx="32" cy="43" r="2.500" fill="${spot}"/>`;
 
+const EMBLEM_LION = `<g fill="#B45309">
+      <circle cx="32" cy="8" r="8"/><circle cx="49" cy="15" r="8"/><circle cx="56" cy="32" r="8"/><circle cx="49" cy="49" r="8"/>
+      <circle cx="32" cy="56" r="8"/><circle cx="15" cy="49" r="8"/><circle cx="8" cy="32" r="8"/><circle cx="15" cy="15" r="8"/>
+    </g>
+    <circle cx="32" cy="32" r="24" fill="#D97706"/>
+    <circle cx="19" cy="19" r="6" fill="#FBBF24"/>
+    <circle cx="45" cy="19" r="6" fill="#FBBF24"/>
+    <circle cx="32" cy="34" r="17" fill="#FBBF24"/>
+    <circle cx="25.500" cy="31" r="2.300" fill="#3B2410"/>
+    <circle cx="38.500" cy="31" r="2.300" fill="#3B2410"/>
+    <path d="M28.500 37h7l-3.500 4z" fill="#7C2D12"/>
+    <path d="M32 41v2.500c-2 3-5 3-6 1M32 43.500c2 3 5 3 6 1" stroke="#7C2D12" stroke-width="1.800" fill="none" stroke-linecap="round"/>`;
+
 export const EMBLEMS = {
   space: svg('0 0 64 64', rocketBody),
   cars: svg(
@@ -196,22 +240,195 @@ export const EMBLEMS = {
     <circle cx="46" cy="48" r="3.500" fill="#E5E7EB"/>`,
   ),
   dinos: svg('0 0 64 64', dinoBody('#34D399', '#10B981', '#A7F3D0', '#064E3B')),
-  animals: svg(
-    '0 0 64 64',
-    `<g fill="#B45309">
-      <circle cx="32" cy="8" r="8"/><circle cx="49" cy="15" r="8"/><circle cx="56" cy="32" r="8"/><circle cx="49" cy="49" r="8"/>
-      <circle cx="32" cy="56" r="8"/><circle cx="15" cy="49" r="8"/><circle cx="8" cy="32" r="8"/><circle cx="15" cy="15" r="8"/>
-    </g>
-    <circle cx="32" cy="32" r="24" fill="#D97706"/>
-    <circle cx="19" cy="19" r="6" fill="#FBBF24"/>
-    <circle cx="45" cy="19" r="6" fill="#FBBF24"/>
-    <circle cx="32" cy="34" r="17" fill="#FBBF24"/>
-    <circle cx="25.500" cy="31" r="2.300" fill="#3B2410"/>
-    <circle cx="38.500" cy="31" r="2.300" fill="#3B2410"/>
-    <path d="M28.500 37h7l-3.500 4z" fill="#7C2D12"/>
-    <path d="M32 41v2.500c-2 3-5 3-6 1M32 43.500c2 3 5 3 6 1" stroke="#7C2D12" stroke-width="1.800" fill="none" stroke-linecap="round"/>`,
+  animals: svg('0 0 64 64', EMBLEM_LION),
+};
+
+/* ---------- surprise stickers (96 x 96), six per theme ---------- */
+
+const scaled = (body) => `<g transform="translate(8 8) scale(1.250)">${body}</g>`;
+const face = (x1, x2, y, r = 2.600, fill = '#1F2937') => `<circle cx="${x1}" cy="${y}" r="${r}" fill="${fill}"/><circle cx="${x2}" cy="${y}" r="${r}" fill="${fill}"/>`;
+
+export const STICKERS = {
+  /* space */
+  rocket: svg('0 0 96 96', scaled(rocketBody)),
+  planet: svg(
+    '0 0 96 96',
+    `<circle cx="48" cy="48" r="26" fill="#FB923C"/>
+    <path d="M26 40c8 4 30 4 44-2M24 54c12 5 34 4 46-3" stroke="#FDBA74" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="48" cy="50" rx="42" ry="11" fill="none" stroke="#7C5CFF" stroke-width="6" transform="rotate(-18 48 50)"/>
+    <path d="M22 44a26 26 0 0 1 52-4c-10 6-40 9-52 4z" fill="#FB923C"/>
+    <path d="M26 40c8 4 30 4 44-2" stroke="#FDBA74" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+  ),
+  astronaut: svg(
+    '0 0 96 96',
+    `<rect x="26" y="56" width="44" height="32" rx="14" fill="#E5E7EB"/>
+    <rect x="38" y="66" width="20" height="12" rx="4" fill="#60A5FA"/>
+    <circle cx="48" cy="38" r="28" fill="#FFFFFF" stroke="#94A3B8" stroke-width="4"/>
+    <rect x="28" y="24" width="40" height="28" rx="14" fill="#312E81"/>
+    <path d="M36 32c4-3 9-3 13-1" stroke="#A5B4FC" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="20" cy="38" r="5" fill="#F87171"/><circle cx="76" cy="38" r="5" fill="#F87171"/>`,
+  ),
+  moon: svg(
+    '0 0 96 96',
+    `<path d="M58 10a38 38 0 1 0 28 54 32 32 0 0 1-28-54z" fill="#FDE68A" stroke="#D98E04" stroke-width="3.500" stroke-linejoin="round"/>
+    <circle cx="34" cy="48" r="6" fill="#FBBF24"/><circle cx="48" cy="68" r="4.500" fill="#FBBF24"/><circle cx="40" cy="30" r="3.500" fill="#FBBF24"/>
+    <path d="M72 18l2.500 6.500 6.500 2.500-6.500 2.500L72 36l-2.500-6.500-6.500-2.500 6.500-2.500z" fill="#7C5CFF"/>`,
+  ),
+  comet: svg(
+    '0 0 96 96',
+    `<path d="M10 14l44 30-14 14z" fill="#A5B4FC"/><path d="M8 34l36 20-10 12z" fill="#C7D2FE"/><path d="M30 8l32 30-12 10z" fill="#C7D2FE"/>
+    <circle cx="62" cy="62" r="22" fill="#FFC83D" stroke="#D98E04" stroke-width="3.500"/>
+    <circle cx="56" cy="56" r="5" fill="#FDE68A"/>`,
+  ),
+  alien: svg(
+    '0 0 96 96',
+    `<path d="M30 20 22 8M66 20l8-12" stroke="#15803D" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="22" cy="8" r="5" fill="#FFC83D"/><circle cx="74" cy="8" r="5" fill="#FFC83D"/>
+    <path d="M48 14c22 0 34 16 34 34S68 86 48 86 14 66 14 48s12-34 34-34z" fill="#4ADE80" stroke="#15803D" stroke-width="3.500"/>
+    <ellipse cx="34" cy="44" rx="9" ry="12" fill="#FFFFFF"/><ellipse cx="62" cy="44" rx="9" ry="12" fill="#FFFFFF"/>
+    ${face(36, 60, 46, 4.500, '#14532D')}
+    <path d="M36 66c6 6 18 6 24 0" stroke="#14532D" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+  ),
+
+  /* cars */
+  racer: svg(
+    '0 0 96 96',
+    `<path d="M6 60c0-8 6-11 14-12l16-12c3-2 6-3 10-3h14c5 0 9 2 12 6l6 9c7 1 12 5 12 12v4a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="#2563EB"/>
+    <path d="M38 40h20c3 0 5 1 7 4l4 6H30z" fill="#DBEAFE"/>
+    <path d="M10 60h76" stroke="#FFC83D" stroke-width="5"/>
+    <circle cx="48" cy="60" r="8" fill="#FFFFFF"/><path d="M45 57h4.500v8M45 65h6" stroke="#1D4ED8" stroke-width="2.500" fill="none" stroke-linecap="round"/>
+    <circle cx="26" cy="72" r="11" fill="#1F2937"/><circle cx="26" cy="72" r="4.500" fill="#E5E7EB"/>
+    <circle cx="70" cy="72" r="11" fill="#1F2937"/><circle cx="70" cy="72" r="4.500" fill="#E5E7EB"/>`,
+  ),
+  truck: svg(
+    '0 0 96 96',
+    `<rect x="6" y="26" width="52" height="40" rx="6" fill="#F59E0B"/>
+    <path d="M58 38h16c3 0 5 1 7 4l8 12v10a4 4 0 0 1-4 4H58z" fill="#EF4444"/>
+    <path d="M64 44h9l6 10H64z" fill="#DBEAFE"/>
+    <path d="M16 36h32M16 46h32M16 56h32" stroke="#D97706" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="24" cy="72" r="11" fill="#1F2937"/><circle cx="24" cy="72" r="4.500" fill="#E5E7EB"/>
+    <circle cx="70" cy="72" r="11" fill="#1F2937"/><circle cx="70" cy="72" r="4.500" fill="#E5E7EB"/>`,
+  ),
+  bus: svg(
+    '0 0 96 96',
+    `<rect x="6" y="22" width="84" height="48" rx="12" fill="#FBBF24"/>
+    <rect x="14" y="30" width="16" height="16" rx="4" fill="#DBEAFE"/><rect x="36" y="30" width="16" height="16" rx="4" fill="#DBEAFE"/><rect x="58" y="30" width="24" height="16" rx="4" fill="#DBEAFE"/>
+    <path d="M6 54h84" stroke="#B45309" stroke-width="4"/>
+    <rect x="80" y="56" width="8" height="6" rx="2" fill="#FFFFFF"/>
+    <circle cx="26" cy="72" r="10" fill="#1F2937"/><circle cx="26" cy="72" r="4" fill="#E5E7EB"/>
+    <circle cx="68" cy="72" r="10" fill="#1F2937"/><circle cx="68" cy="72" r="4" fill="#E5E7EB"/>`,
+  ),
+  cone: svg(
+    '0 0 96 96',
+    `<path d="M42 12h12l20 62H22z" fill="#F97316"/>
+    <path d="M36.500 30h23l4 12h-31zM29 54h38l4 12H25z" fill="#FFFFFF"/>
+    <rect x="10" y="72" width="76" height="14" rx="6" fill="#C2410C"/>`,
+  ),
+  flag: svg(
+    '0 0 96 96',
+    `<rect x="14" y="8" width="7" height="82" rx="3.500" fill="#6B7280"/>
+    <path d="M21 14h60v44H21z" fill="#FFFFFF" stroke="#1F2937" stroke-width="3"/>
+    <path d="M21 14h15v11H21zM51 14h15v11H51zM36 25h15v11H36zM66 25h15v11H66zM21 36h15v11H21zM51 36h15v11H51zM36 47h15v11H36zM66 47h15v11H66z" fill="#1F2937"/>`,
+  ),
+  wheel: svg(
+    '0 0 96 96',
+    `<circle cx="48" cy="48" r="40" fill="#1F2937"/>
+    <circle cx="48" cy="48" r="26" fill="#E5E7EB"/>
+    <path d="M48 24v48M24 48h48M31 31l34 34M65 31 31 65" stroke="#9CA3AF" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="48" cy="48" r="9" fill="#EF4444"/>`,
+  ),
+
+  /* dinosaurs */
+  rex: svg(
+    '0 0 96 96',
+    `<path d="M14 86c0-22 6-36 20-42V30c0-12 10-20 24-20h14c8 0 14 6 14 14v8c0 6-4 10-10 10H60v10c8 2 12 8 12 16v18z" fill="#F97316"/>
+    <path d="M60 42h26l-4 6h-5l-3-4-3 4h-5l-3-4-3 4z" fill="#FFFFFF"/>
+    <circle cx="66" cy="24" r="5" fill="#FFFFFF"/><circle cx="67" cy="24" r="2.500" fill="#1F2937"/>
+    <path d="M34 28 26 22l2 10zM34 44l-9-3 4 9zM30 60l-9-1 5 8z" fill="#C2410C"/>
+    <path d="M60 60h10M60 68h8" stroke="#C2410C" stroke-width="5" stroke-linecap="round"/>`,
+  ),
+  egg: svg(
+    '0 0 96 96',
+    `<path d="M48 8c18 0 30 26 30 46S66 88 48 88 18 74 18 54 30 8 48 8z" fill="#FEF3C7" stroke="#D97706" stroke-width="3.500"/>
+    <circle cx="36" cy="40" r="6" fill="#34D399"/><circle cx="60" cy="34" r="4.500" fill="#34D399"/><circle cx="58" cy="62" r="7" fill="#34D399"/><circle cx="36" cy="66" r="4.500" fill="#34D399"/>
+    <path d="M18 52l10-6 8 8 10-8 10 8 10-8 12 6" stroke="#D97706" stroke-width="3.500" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`,
+  ),
+  bronto: svg('0 0 96 96', scaled(dinoBody('#60A5FA', '#3B82F6', '#BFDBFE', '#1E3A8A'))),
+  footprint: svg(
+    '0 0 96 96',
+    `<path d="M48 44c16 0 24 12 24 24S62 88 48 88 24 80 24 68s8-24 24-24z" fill="#15803D"/>
+    <path d="M22 44c-6-10-6-22 0-30 8 6 10 18 8 28zM48 36c-8-8-10-20-6-30 10 4 16 16 14 28zM74 44c6-10 6-22 0-30-8 6-10 18-8 28z" fill="#22C55E"/>`,
+  ),
+  volcano: svg(
+    '0 0 96 96',
+    `<path d="M34 34h28l28 54H6z" fill="#92400E"/>
+    <path d="M34 34h28l6 12c-6 6-8 2-12 6s-6-6-10-2-10 0-16-4z" fill="#EF4444"/>
+    <path d="M40 34c-6-10 2-14 0-24 8 4 8 10 8 14 4-6 2-10 6-16 6 10 6 18 2 26z" fill="#FBBF24"/>
+    <circle cx="24" cy="18" r="5" fill="#D1D5DB"/><circle cx="74" cy="14" r="7" fill="#D1D5DB"/><circle cx="82" cy="28" r="4" fill="#D1D5DB"/>`,
+  ),
+  fern: svg(
+    '0 0 96 96',
+    `<path d="M48 90V20" stroke="#15803D" stroke-width="5" stroke-linecap="round"/>
+    <path d="M48 28c-4-10-12-14-22-14 2 10 10 16 22 14zM48 28c4-10 12-14 22-14-2 10-10 16-22 14zM48 46c-6-10-16-14-28-12 4 12 14 16 28 12zM48 46c6-10 16-14 28-12-4 12-14 16-28 12zM48 66c-8-10-18-12-32-8 6 12 18 14 32 8zM48 66c8-10 18-12 32-8-6 12-18 14-32 8z" fill="#22C55E"/>`,
+  ),
+
+  /* animals */
+  lion: svg('0 0 96 96', scaled(EMBLEM_LION)),
+  elephant: svg(
+    '0 0 96 96',
+    `<ellipse cx="18" cy="42" rx="16" ry="22" fill="#94A3B8"/><ellipse cx="78" cy="42" rx="16" ry="22" fill="#94A3B8"/>
+    <ellipse cx="18" cy="42" rx="9" ry="14" fill="#FDA4AF"/><ellipse cx="78" cy="42" rx="9" ry="14" fill="#FDA4AF"/>
+    <circle cx="48" cy="40" r="28" fill="#CBD5E1"/>
+    <path d="M40 54h16v20c0 8-4 12-10 12-4 0-8-2-8-6h7c2 0 3-1 3-3z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="3" stroke-linejoin="round"/>
+    ${face(36, 60, 36, 3.500)}`,
+  ),
+  penguin: svg(
+    '0 0 96 96',
+    `<path d="M48 8c18 0 28 16 28 40S66 88 48 88 20 72 20 48 30 8 48 8z" fill="#1F2937"/>
+    <path d="M48 26c12 0 18 12 18 28S60 84 48 84 30 70 30 54s6-28 18-28z" fill="#FFFFFF"/>
+    ${face(40, 56, 36, 3.500)}
+    <path d="M42 44h12l-6 9z" fill="#F59E0B"/>
+    <ellipse cx="36" cy="87" rx="9" ry="5" fill="#F59E0B"/><ellipse cx="60" cy="87" rx="9" ry="5" fill="#F59E0B"/>
+    <path d="M20 46c-8 6-10 16-8 24 6-4 8-10 9-18zM76 46c8 6 10 16 8 24-6-4-8-10-9-18z" fill="#1F2937"/>`,
+  ),
+  frog: svg(
+    '0 0 96 96',
+    `<circle cx="28" cy="28" r="15" fill="#22C55E"/><circle cx="68" cy="28" r="15" fill="#22C55E"/>
+    <ellipse cx="48" cy="56" rx="38" ry="30" fill="#22C55E"/>
+    <circle cx="28" cy="27" r="9" fill="#FFFFFF"/><circle cx="68" cy="27" r="9" fill="#FFFFFF"/>
+    ${face(29, 67, 28, 4.500)}
+    <path d="M26 60c10 12 34 12 44 0" stroke="#14532D" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <circle cx="22" cy="54" r="5" fill="#86EFAC"/><circle cx="74" cy="54" r="5" fill="#86EFAC"/>`,
+  ),
+  owl: svg(
+    '0 0 96 96',
+    `<path d="M18 22 30 8l18 10L66 8l12 14v34c0 18-12 32-30 32S18 74 18 56z" fill="#92400E"/>
+    <path d="M32 58c0-10 7-16 16-16s16 6 16 16-7 24-16 24-16-14-16-24z" fill="#FDE68A"/>
+    <circle cx="34" cy="38" r="13" fill="#FFFFFF"/><circle cx="62" cy="38" r="13" fill="#FFFFFF"/>
+    ${face(35, 61, 38, 5.500)}
+    <path d="M43 48h10l-5 9z" fill="#F59E0B"/>
+    <path d="M40 64l4 4 4-4 4 4 4-4" stroke="#D97706" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  ),
+  fox: svg(
+    '0 0 96 96',
+    `<path d="M10 10l26 12-18 20zM86 10 60 22l18 20z" fill="#EA580C"/>
+    <path d="M18 16l12 8-9 10zM78 16l-12 8 9 10z" fill="#FDBA74"/>
+    <path d="M48 16c22 0 36 14 36 32 0 10-8 16-16 22L48 88 28 70c-8-6-16-12-16-22 0-18 14-32 36-32z" fill="#F97316"/>
+    <path d="M12 50c10-2 20 4 26 14l10 24-20-18c-8-6-16-12-16-20zM84 50c-10-2-20 4-26 14L48 88l20-18c8-6 16-12 16-20z" fill="#FFFFFF"/>
+    ${face(34, 62, 46, 4)}
+    <path d="M42 76h12l-6 8z" fill="#1F2937"/>`,
   ),
 };
+
+/* ---------- the star buddy on a fun-break card (120 x 120) ---------- */
+
+export const BUDDY = svg(
+  '0 0 120 120',
+  `<path d="M60 8l15 32 35 4.500-26 24 7 35-31-17.500-31 17.500 7-35-26-24 35-4.500z" fill="#FFC83D" stroke="#D98E04" stroke-width="5" stroke-linejoin="round"/>
+  ${face(49, 71, 54, 5, '#3B2410')}
+  <path d="M46 68c7 9 21 9 28 0" stroke="#3B2410" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <circle cx="40" cy="64" r="5" fill="#FB923C" opacity="0.700"/><circle cx="80" cy="64" r="5" fill="#FB923C" opacity="0.700"/>`,
+);
 
 /* ---------- theme backdrops (1200 x 520, pinned to the bottom of the screen) ---------- */
 

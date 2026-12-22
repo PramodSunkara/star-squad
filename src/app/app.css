@@ -1030,3 +1030,509 @@ body.update-ready #main {
   width: 46px;
   height: 46px;
 }
+
+/* ---------- photos on cards ---------- */
+
+.pic.photo {
+  overflow: hidden;
+}
+
+.pic.photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.next .pic.photo {
+  border-radius: 24px;
+}
+
+.dial .hub.photo {
+  overflow: hidden;
+}
+
+/* A small card can be tapped or dragged left to become the big card. */
+.tile .card {
+  cursor: pointer;
+}
+
+/* The star count opens "My stars". */
+button.score {
+  color: var(--ink);
+}
+
+/* Undo stays in reach above a cheer. */
+#undo {
+  z-index: 40;
+}
+
+/* ---------- cheers: sticker, fun break, team bonus, new level ---------- */
+
+.sheet.cheer {
+  z-index: 31;
+  gap: 14px;
+}
+
+.prize {
+  width: 200px;
+  height: 200px;
+  display: grid;
+  place-items: center;
+}
+
+.prize.sticker {
+  border-radius: 50%;
+  background: var(--soft);
+  box-shadow: inset 0 0 0 6px #ffffff, 0 10px 24px -12px color-mix(in srgb, var(--ink) 60%, transparent);
+}
+
+.prize.sticker svg {
+  width: 136px;
+  height: 136px;
+}
+
+.prize.buddy svg {
+  width: 180px;
+  height: 180px;
+}
+
+@keyframes buddy-jump {
+  from {
+    transform: translateY(10px) scale(1.06, 0.94);
+  }
+  to {
+    transform: translateY(-26px) scale(0.96, 1.04);
+  }
+}
+
+@keyframes buddy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes buddy-stretch {
+  from {
+    transform: scale(1.08, 0.9);
+  }
+  to {
+    transform: scale(0.92, 1.12);
+  }
+}
+
+@keyframes buddy-tilt {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes buddy-march {
+  from {
+    transform: translateX(-22px) rotate(-8deg);
+  }
+  to {
+    transform: translateX(22px) rotate(8deg);
+  }
+}
+
+.buddy.jump svg {
+  animation: buddy-jump 420ms ease-in-out infinite alternate;
+}
+
+.buddy.spin svg {
+  animation: buddy-spin 1.6s linear infinite;
+}
+
+.buddy.stretch svg {
+  animation: buddy-stretch 700ms ease-in-out infinite alternate;
+}
+
+.buddy.tilt svg {
+  animation: buddy-tilt 900ms ease-in-out infinite alternate;
+}
+
+.buddy.march svg {
+  animation: buddy-march 520ms ease-in-out infinite alternate;
+}
+
+.prize.pair {
+  width: auto;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.prize.pair .emblem {
+  width: 96px;
+  height: 96px;
+}
+
+.prize.pair .emblem svg {
+  width: 72px;
+  height: 72px;
+}
+
+.prize .plus,
+.teamrow .plus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.prize .plus svg {
+  width: 56px;
+  height: 56px;
+}
+
+/* A big star with the level number on it. */
+.prize.medal {
+  position: relative;
+}
+
+.prize.medal svg {
+  width: 100%;
+  height: 100%;
+}
+
+.prize.medal span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-top: 8%;
+  font-size: 64px;
+  font-weight: 800;
+  color: #5a3a00;
+  font-variant-numeric: tabular-nums;
+}
+
+.cheer-text {
+  margin: 0;
+  max-width: 100%;
+  font-size: 34px;
+  font-weight: 800;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- My stars ---------- */
+
+.lvl {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.lvl .prize {
+  flex: none;
+  width: 128px;
+  height: 128px;
+}
+
+.lvl .prize.medal span {
+  font-size: 42px;
+}
+
+.lvl-words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.lvl-words p {
+  margin: 0;
+}
+
+.total {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.total svg {
+  width: 48px;
+  height: 48px;
+}
+
+.lvl-words .bar {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.lvl-words .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+  background: var(--primary);
+  transform-origin: 0 50%;
+}
+
+.to-go {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.streaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 0 8px 0 12px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.streak > svg {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.streak .n {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 0 10px 0 6px;
+  justify-content: center;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.streak .n svg {
+  width: 28px;
+  height: 28px;
+}
+
+.streak.cold .n svg {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.teamrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mate {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 4px 14px 4px 4px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.mate .emblem {
+  width: 52px;
+  height: 52px;
+  background: #ffffff;
+}
+
+.mate .emblem svg {
+  width: 38px;
+  height: 38px;
+}
+
+.mate .tick {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+
+.mate .tick svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mate .sub {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+.teamrow .plus {
+  margin-left: auto;
+  font-size: 28px;
+  color: var(--ink-soft);
+}
+
+.teamrow .plus svg {
+  width: 34px;
+  height: 34px;
+}
+
+.teamrow .plus.got {
+  color: var(--ink);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 8px 4px;
+  border-radius: 20px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.theme[aria-pressed='true'] {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 4px var(--primary);
+}
+
+.theme .emblem {
+  background: none;
+}
+
+.book {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.slot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+}
+
+.slot svg {
+  width: 72%;
+  height: 72%;
+}
+
+.slot.empty {
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--line);
+  color: var(--line);
+  font-size: 30px;
+  font-weight: 800;
+}
+
+/* ---------- edit a task ---------- */
+
+.extras {
+  display: grid;
+  gap: 12px;
+}
+
+.media {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.media .pic {
+  flex: none;
+  width: 120px;
+  height: 120px;
+  border-radius: 24px;
+  background: var(--soft);
+  display: grid;
+  place-items: center;
+}
+
+.media .pic svg {
+  width: 96px;
+  height: 96px;
+}
+
+.opt.live {
+  background: #b3261e;
+  color: #ffffff;
+}
+
+.last.grown {
+  margin-top: 0;
+}
+
+.worth-n svg {
+  width: 26px;
+  height: 26px;
+}
+
+.box h2 .check {
+  min-height: 56px;
+  padding: 0 18px 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.box h2 .check svg {
+  width: 24px;
+  height: 24px;
+}
+
+.box h2 .label {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .buddy svg {
+    animation: none !important;
+  }
+}
+
+@media (orientation: portrait) {
+  .book {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}

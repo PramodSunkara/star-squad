@@ -1,10 +1,11 @@
 // The timer: one per child. A coloured disc shrinks, a chime warns one minute before the end,
 // then the alarm rings and the app asks "Did you finish?". The screen stays awake while a timer runs.
 import { gsap } from 'gsap';
-import { ICONS, UI, EMBLEMS } from '../ui/art.js';
+import { UI, EMBLEMS } from '../ui/art.js';
 import { $, h } from '../ui/dom.js';
 import * as sound from './sound.js';
-import { EXTEND_CHOICES, EXTEND_STEPS, startTimer, stopTimer, extendTimer, timerDue, timerPart, isOnTime, complete } from './model.js';
+import { EXTEND_CHOICES, EXTEND_STEPS, startTimer, stopTimer, extendTimer, timerDue, timerPart, isOnTime, finishTask } from './model.js';
+import { picOf } from './home.js';
 
 const RING_MS = 60_000; // the alarm goes quiet after a minute; the question stays
 
@@ -73,7 +74,7 @@ export function buildTimer() {
         'div',
         { class: 'dial' },
         h('div', { class: 'sector' }, h('div', { class: 'half right' }, right), h('div', { class: 'half left' }, left)),
-        h('div', { class: 'hub vt-pic', art: ICONS[task.icon] ?? ICONS.other }),
+        picOf(task, ' hub vt-pic'),
       ),
     ),
     h(
@@ -176,7 +177,7 @@ function openSheet(kidId) {
       { class: 'whose' },
       h('span', { class: 'emblem', art: EMBLEMS[who.theme] }),
       h('span', { class: 'label', text: who.name }),
-      h('span', { class: 'pic', art: ICONS[task.icon] ?? ICONS.other }),
+      picOf(task),
       h('span', { class: 'label', text: task.name }),
     ),
     h('h2', { text: 'Did you finish?' }),
@@ -235,11 +236,18 @@ async function finish(kidId, early) {
   if (finishing || !task) return;
   finishing = true;
   const now = Date.now();
-  const earned = complete(state, task, timer.day, now, early && isOnTime(timer, now)); // also clears the timer
+  const out = finishTask(state, task, timer.day, now, early && isOnTime(timer, now)); // also clears the timer
+  if (!out) {
+    stopTimer(state, kidId);
+    ctx.save();
+    closeSheet();
+    finishing = false;
+    return;
+  }
   ctx.save();
   closeSheet();
   sound.play('done');
-  await ctx.finished(task, earned, timer.day);
+  await ctx.finished(task, out, timer.day);
   finishing = false;
 }
 

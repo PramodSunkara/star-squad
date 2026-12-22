@@ -5,12 +5,15 @@ import { registerSW } from 'virtual:pwa-register';
 import { SCENES } from './ui/art.js';
 import { $, h, transition } from './ui/dom.js';
 import { load, save } from './app/store.js';
-import { dayKey, dropStaleTimers } from './app/model.js';
+import { dayKey, dropStaleTimers, syncDay, prune } from './app/model.js';
 import * as sound from './app/sound.js';
+import * as media from './app/media.js';
+import * as speech from './app/speech.js';
 import * as home from './app/home.js';
 import * as timer from './app/timer.js';
 import { buildSetup } from './app/setup.js';
 import { buildAdd } from './app/add.js';
+import { buildStars } from './app/stars.js';
 import { buildGate, buildParents } from './app/parents.js';
 
 let screen = null;
@@ -21,7 +24,11 @@ const ctx = {
   state: null,
   today: '',
   version: __APP_VERSION__,
-  save: () => save(ctx.state),
+  // Every save also keeps today's streak record in step with what is done.
+  save: () => {
+    syncDay(ctx.state, ctx.today);
+    return save(ctx.state);
+  },
   go,
   note,
   startTimer: (task) => timer.start(task),
@@ -33,6 +40,7 @@ const SCREENS = {
   home: () => home.buildHome(),
   timer: () => timer.buildTimer(),
   add: () => buildAdd(ctx),
+  stars: () => buildStars(ctx),
   gate: () => buildGate(ctx),
   parents: () => buildParents(ctx),
 };
@@ -59,24 +67,30 @@ function render() {
 const homeFor = () => (ctx.state.timers[ctx.state.active] ? 'timer' : 'home');
 
 // `prepare` runs after the old screen is cleared and before the new one is drawn.
-function go(next, prepare) {
+async function go(next, prepare) {
   home.reset();
+  speech.hush();
+  media.stopVoice();
   prepare?.();
   screen = next === 'home' ? homeFor() : next;
-  return transition(render);
+  await transition(render);
+  if (screen === 'home') home.arrive();
 }
 
 // A task was finished from the timer. On that boy's own screen it is celebrated; anywhere else a note says so.
-async function finished(task, earned, day) {
+async function finished(task, out, day) {
   const who = ctx.state.kids[task.kid];
   if (ctx.state.active === task.kid && (screen === 'timer' || screen === 'home')) {
-    await go('home', () => home.holdBack(task.kid, earned));
-    home.celebrate(task, earned, day);
+    await go('home', () => home.holdBack(task.kid, out.earned));
+    home.celebrate(task, out, day);
     return;
   }
+  // His sticker, fun break or new level waits until he is back on his own screen.
+  home.queueCheers(task.kid, out);
   home.sync(task.kid);
+  home.sync(ctx.state.active);
   if (screen === 'home' || screen === 'timer') home.renderTop();
-  note(`${who.name}: ${earned} ${earned === 1 ? 'star' : 'stars'}`);
+  note(out.earned ? `${who.name}: ${out.earned} ${out.earned === 1 ? 'star' : 'stars'}` : `${who.name}: done`);
 }
 
 function note(text) {
@@ -92,8 +106,10 @@ function checkDay() {
   const now = dayKey(new Date(), ctx.state.settings.rolloverHour);
   if (now === ctx.today) return;
   ctx.today = now;
-  if (dropStaleTimers(ctx.state, now)) ctx.save();
-  if (screen === 'home' || screen === 'timer') go('home');
+  dropStaleTimers(ctx.state, now);
+  prune(ctx.state, now);
+  ctx.save();
+  if (screen === 'home' || screen === 'timer' || screen === 'stars') go(screen === 'stars' ? 'stars' : 'home');
 }
 
 async function start() {
@@ -114,11 +130,14 @@ async function start() {
     return;
   }
   ctx.today = dayKey(new Date(), ctx.state.settings.rolloverHour);
-  if (dropStaleTimers(ctx.state, ctx.today)) ctx.save();
+  const stale = dropStaleTimers(ctx.state, ctx.today);
+  if (prune(ctx.state, ctx.today) || stale) ctx.save();
+  await media.loadAll();
   home.init(ctx);
   timer.init(ctx);
   screen = ctx.state.setupDone ? homeFor() : 'setup';
   render();
+  if (screen === 'home') home.arrive();
   document.addEventListener('visibilitychange', () => document.hidden || checkDay());
   setInterval(checkDay, 30_000);
 }

@@ -1,32 +1,11 @@
 // Saved data: one record in the iPad's own storage (IndexedDB). Nothing leaves the device.
-import { createStore, get, set } from 'idb-keyval';
-import { SCHEMA, freshState } from './model.js';
+// Photos and recorded voices sit beside it under their own keys, so saving the record stays quick.
+import { createStore, get, set, del, entries, delMany } from 'idb-keyval';
+import { freshState } from './model.js';
+import { migrate } from './migrate.js';
 
 const db = createStore('star-squad', 'kv');
 const KEY = 'state';
-
-// One step per schema change: MIGRATIONS[1] turns version 1 data into version 2, and so on.
-const MIGRATIONS = {
-  // Version 2 added one timer per child and a parent's own star count per task.
-  1: (state) => {
-    state.timers = Object.fromEntries(Object.keys(state.kids).map((id) => [id, null]));
-    for (const task of state.tasks) task.stars = null;
-  },
-  // Version 3 added the day a one-day task is planned for.
-  2: (state) => {
-    for (const task of state.tasks) task.from = null;
-  },
-};
-
-function migrate(state) {
-  if (!Number.isInteger(state?.schema) || state.schema < 1) throw new Error('Saved data is not readable.');
-  if (state.schema > SCHEMA) throw new Error('Saved data is from a newer version of the app.');
-  while (state.schema < SCHEMA) {
-    MIGRATIONS[state.schema](state);
-    state.schema += 1;
-  }
-  return state;
-}
 
 export async function load() {
   const saved = await get(KEY, db);
@@ -48,4 +27,34 @@ export async function keepData() {
   } catch {
     return false;
   }
+}
+
+/* ---------- photos and recorded voices ---------- */
+
+// `kind` is 'photo' or 'voice'. Kept as plain bytes with their type, which every iPad version stores reliably.
+const mediaKey = (kind, taskId) => `${kind}:${taskId}`;
+
+export async function putMedia(kind, taskId, blob) {
+  await set(mediaKey(kind, taskId), { type: blob.type, data: await blob.arrayBuffer() }, db);
+}
+
+export async function getMedia(kind, taskId) {
+  const saved = await get(mediaKey(kind, taskId), db);
+  return saved ? new Blob([saved.data], { type: saved.type }) : null;
+}
+
+export function dropMedia(kind, taskId) {
+  return del(mediaKey(kind, taskId), db);
+}
+
+// Every photo and voice, as [kind, taskId, blob].
+export async function allMedia() {
+  return (await entries(db))
+    .filter(([key]) => typeof key === 'string' && /^(photo|voice):/.test(key))
+    .map(([key, saved]) => [...key.split(':'), new Blob([saved.data], { type: saved.type })]);
+}
+
+export async function clearMedia() {
+  const keys = (await entries(db)).map(([key]) => key).filter((key) => typeof key === 'string' && /^(photo|voice):/.test(key));
+  await delMany(keys, db);
 }
