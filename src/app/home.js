@@ -433,7 +433,11 @@ function renderMain() {
   const top = $('main').querySelector('.later')?.scrollTop ?? 0;
   $('main').replaceWith(buildHome());
   const later = $('main').querySelector('.later');
-  if (later && top) later.scrollTop = top;
+  // When what is left fits but for the list's own bottom padding, it stands at the top, its heading whole.
+  if (later && top) {
+    const room = later.scrollHeight - later.clientHeight;
+    later.scrollTop = room <= parseFloat(getComputedStyle(later).paddingBottom) ? 0 : top;
+  }
   placeRider(true);
 }
 
