@@ -61,9 +61,10 @@ function tooSoon(e) {
   return near.length > 0;
 }
 
-export function startWait(e) {
+// `place`: the place that waits, when it is more than the tapped button (a whole card that was picked).
+export function startWait(e, place = null) {
   const at = placeOf(e);
-  const box = at ? (e.target?.closest?.('button')?.getBoundingClientRect() ?? null) : null;
+  const box = place ?? (at ? (e.target?.closest?.('button')?.getBoundingClientRect() ?? null) : null);
   waits.push({ x: at?.x ?? null, y: at?.y ?? null, box, until: performance.now() + CALM_MS });
 }
 
@@ -503,8 +504,10 @@ function makeSwipeable(wrap, card, task, isNext) {
       // A second tap on the spot of a card that has just gone would pick whichever card slid there.
       if (busy || tooSoon(e)) return;
       if (little) sayTask(task);
+      // The card that was big takes this card's place: a tap on its tick there a moment later is not for it.
+      const place = wrap.getBoundingClientRect();
       pickCard(task);
-      startWait(e);
+      startWait(e, place);
       return;
     }
     dragging = false;
@@ -515,7 +518,9 @@ function makeSwipeable(wrap, card, task, isNext) {
       completeTask(task, wrap, { speed, at: e });
     } else if (e.type === 'pointerup' && left) {
       if (kid().readAloud) sayTask(task);
+      const place = wrap.getBoundingClientRect();
       pickCard(task);
+      startWait(e, place);
     } else {
       gsap.to(card, { x: 0, rotation: 0, duration: 0.55, ease: 'back.out(1.7)' });
       gsap.to(under, { opacity: 0, duration: 0.2 });
