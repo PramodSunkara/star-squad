@@ -2,7 +2,7 @@
 // the voice, the Sound switch, the PIN, Back up and Restore.
 import { UI, EMBLEMS } from '../ui/art.js';
 import { h } from '../ui/dom.js';
-import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, cleanSettings, cleanText, dayText, levelOf } from './model.js';
+import { NAME_MAX, STARS_MAX, THEMES, THEME_LABELS, VOICE_RATES, LEVELS, cleanSettings, cleanText, dayKey, dayText, levelOf } from './model.js';
 import { makeBackup, readBackup, BACKUP_MAX_BYTES } from './backup.js';
 import { makePin, checkPin } from './pin.js';
 import { buildPinPad } from './pinpad.js';
@@ -14,8 +14,9 @@ const RATE_LABELS = ['Slower', 'Slow', 'Normal', 'Fast', 'Faster'];
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// `redraw()` paints the Settings page again; `retheme()` draws the whole screen again after a theme change.
-export function buildSettings(ctx, redraw, retheme) {
+// `redraw()` paints the Settings page again; `leave(screen)` goes to a screen and keeps this page's place for
+// the way back: to this screen itself after a theme change (the whole screen is drawn again), or to Change PIN.
+export function buildSettings(ctx, redraw, leave) {
   const { state } = ctx;
   const { settings } = state;
   const saved = () => {
@@ -55,7 +56,9 @@ export function buildSettings(ctx, redraw, retheme) {
   const stepInput = number('Stars for each level after that', settings.levelStep);
   // Whatever is typed is put inside its limits, with each level above the one before.
   function takeLevels() {
-    const clean = cleanSettings({ ...settings, levels: levelInputs.map((input) => Number(input.value)), levelStep: Number(stepInput.value) });
+    // An emptied field goes back to what it was, like an emptied name.
+    const typed = (input, was) => (input.value.trim() === '' ? was : Number(input.value));
+    const clean = cleanSettings({ ...settings, levels: levelInputs.map((input, i) => typed(input, settings.levels[i])), levelStep: typed(stepInput, settings.levelStep) });
     settings.levels = clean.levels;
     settings.levelStep = clean.levelStep;
     // New numbers are not a level-up: nothing is celebrated now, and the next level a boy really reaches is.
@@ -102,19 +105,15 @@ export function buildSettings(ctx, redraw, retheme) {
           const next = cleanText(name.value, NAME_MAX);
           if (next && next !== who.name) {
             who.name = next;
+            aloud.setAttribute('aria-label', `Read tasks aloud for ${who.name}`);
+            themes.setAttribute('aria-label', `${who.name}: theme`);
             saved();
           }
           name.value = who.name; // an empty name is not taken
         },
       });
       name.value = who.name;
-      return [
-        h(
-          'div',
-          { class: 'field' },
-          h('span', { class: 'emblem', art: EMBLEMS[who.theme] }),
-          name,
-          h(
+      const aloud = h(
             'button',
             {
               type: 'button',
@@ -129,9 +128,8 @@ export function buildSettings(ctx, redraw, retheme) {
               },
             },
             'Read aloud',
-          ),
-        ),
-        h(
+          );
+      const themes = h(
           'div',
           { class: 'opts themes4', role: 'group', 'aria-label': `${who.name}: theme` },
           ...THEMES.map((theme) =>
@@ -145,15 +143,15 @@ export function buildSettings(ctx, redraw, retheme) {
                 onclick: () => {
                   if (who.theme === theme) return;
                   who.theme = theme;
-                  ctx.save();
-                  retheme();
+                  saved();
+                  leave('parents');
                 },
               },
               THEME_LABELS[theme],
             ),
           ),
-        ),
-      ];
+        );
+      return [h('div', { class: 'field' }, h('span', { class: 'emblem', art: EMBLEMS[who.theme] }), name, aloud), themes];
     }),
   );
 
@@ -242,13 +240,15 @@ export function buildSettings(ctx, redraw, retheme) {
     if (found) {
       // A checked backup waits here until the parent says yes.
       const { state: next, savedAt } = found;
-      const day = savedAt.slice(0, 10);
+      // The day and time on this iPad's clock, so two backups of one day can be told apart.
+      const at = new Date(savedAt);
+      const when = Number.isNaN(at.getTime()) ? '' : `Saved ${dayText(dayKey(at, 0))}, ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · `;
       const names = Object.values(next.kids)
         .map((who) => `${who.name}: ${plural(who.stars, 'star')}`)
         .join(' · ');
       tools.replaceChildren(
         h('p', { class: 'ask2', text: 'Replace everything on this iPad with this backup?' }),
-        h('p', { class: 'fine2', text: `${/^\d{4}-\d{2}-\d{2}$/.test(day) ? `Saved ${dayText(day)} · ` : ''}${names} · ${plural(next.tasks.length, 'task')}` }),
+        h('p', { class: 'fine2', text: `${when}${names} · ${plural(next.tasks.length, 'task')}` }),
         h(
           'div',
           { class: 'opts' },
@@ -264,7 +264,7 @@ export function buildSettings(ctx, redraw, retheme) {
         { class: 'opts' },
         h('button', { type: 'button', class: 'opt press', art: UI.save, onclick: backUp }, 'Back up'),
         h('button', { type: 'button', class: 'opt press', art: UI.open, onclick: pickBackup }, 'Restore'),
-        h('button', { type: 'button', class: 'opt press', art: UI.lock, onclick: () => ctx.go('pin') }, 'Change PIN'),
+        h('button', { type: 'button', class: 'opt press', art: UI.lock, onclick: () => leave('pin') }, 'Change PIN'),
       ),
       h('p', { class: 'fine2', text: 'A backup file holds the tasks, stars, photos and voices. It never holds the PIN.' }),
     );
@@ -336,10 +336,12 @@ export function buildSettings(ctx, redraw, retheme) {
         const task = next.tasks.find((item) => item.id === taskId);
         if (task) task[kind] = false;
       }
-      await ctx.save();
       ctx.note('Restored. Some photos or voices could not be saved.');
-      await new Promise((done) => setTimeout(done, 2600));
     }
+    // Saved once more now that the photos and voices are in place: another open copy of the app loaded afresh
+    // at the first save, before they were there, and loads again now.
+    await ctx.save();
+    if (failed.length) await new Promise((done) => setTimeout(done, 2600));
     location.reload();
   }
 

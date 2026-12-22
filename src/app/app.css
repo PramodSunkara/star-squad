@@ -973,6 +973,7 @@ body[data-screen='parents'] .pill.note {
   padding: 4px 18px;
   font-size: 16px;
   box-shadow: none;
+  white-space: nowrap; /* the longest note stays one line, inside the strip, also in portrait */
   transform: translate(-50%, 200%);
 }
 

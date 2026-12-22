@@ -45,6 +45,7 @@ export function buildGate(ctx) {
     onEnter: async (pin) => {
       if (await checkPin(pin, ctx.state.pin)) {
         ctx.parentPage = 'tasks';
+        ctx.parentPlace = null;
         ctx.go('parents');
       }
       else pad.ask({ text: 'Wrong PIN', shake: true });
@@ -255,12 +256,12 @@ export function buildParents(ctx) {
         show('settings');
         cols.scrollTop = top;
       };
-      // A new theme changes the whole screen's colours and scene.
-      const retheme = () => {
+      // A new theme changes the whole screen's colours and scene; Change PIN is a screen of its own.
+      const leave = (to) => {
         ctx.parentPlace = [cols.scrollTop];
-        ctx.go('parents');
+        ctx.go(to);
       };
-      cols.replaceChildren(...buildSettings(ctx, again, retheme));
+      cols.replaceChildren(...buildSettings(ctx, again, leave));
     } else paint();
     cols.scrollTop = 0;
   }

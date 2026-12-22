@@ -20,7 +20,8 @@ export function buildStars(ctx) {
   const owned = new Set(who.stickers.map((sticker) => sticker.id));
   const all = [...STICKER_IDS[who.theme], ...THEMES.filter((theme) => theme !== who.theme).flatMap((theme) => STICKER_IDS[theme])];
 
-  const bonus = state.settings.teamBonus;
+  // Once won, the row shows what was given, whatever the parents set afterwards.
+  const bonus = state.team[today]?.stars ?? state.settings.teamBonus;
   const teamDone = Boolean(state.team[today]); // won today; it stays won if a task is added afterwards
   // The goal needs both boys to have something to do today.
   const teamOpen = Object.keys(state.kids).every((kidId) => tasksFor(state, kidId, today).length > 0);
