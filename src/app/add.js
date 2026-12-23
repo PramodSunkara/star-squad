@@ -468,7 +468,7 @@ export function buildAdd(ctx) {
     // Each ready-made task can be on a boy's list once. "For both" leaves out a brother who has it already.
     const hasIt = (id) => hasPreset(state, id, form.preset);
     if (hasIt(kidId)) {
-      ctx.note(`${who.name} has ${text} already`);
+      ctx.note(`${who.name} has ${PRESETS.find((preset) => preset.preset === form.preset).name} already`);
       return;
     }
     const others = forBoth ? Object.keys(state.kids).filter((id) => id !== kidId) : [];
