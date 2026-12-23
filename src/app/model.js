@@ -215,6 +215,22 @@ export function isForDay(task, day) {
 // A one-day task that has been done: it is over, and leaves the list at the start of the next day.
 export const isOver = (task) => task.repeat === 'once' && task.doneDay != null;
 
+// Does this boy have this ready-made task on his list? Each can be there once; a finished one-day task does
+// not count. A second "Brush teeth" is made as the family's own task, under another name.
+export const hasPreset = (state, kidId, preset) => preset != null && state.tasks.some((task) => task.kid === kidId && task.preset === preset && !isOver(task));
+
+// Ready-made tasks a boy has more than once, from the time they could be added again and again: every one
+// after the first of its kind.
+export function repeatsOf(state, kidId) {
+  const seen = new Set();
+  return state.tasks.filter((task) => {
+    if (task.kid !== kidId || task.preset == null || isOver(task)) return false;
+    if (seen.has(task.preset)) return true;
+    seen.add(task.preset);
+    return false;
+  });
+}
+
 export function isDone(state, task, day) {
   if (task.repeat === 'once') return task.doneDay != null;
   const entry = state.done[day]?.[task.id];

@@ -2,6 +2,7 @@
 // Tasks (each boy's tasks, with Edit; a new task, a whole routine or a bonus star), Today (what was marked
 // done, with Send back; what is still to do, with Not today for a task or a whole routine; a bonus star),
 // Week (what was skipped most) and Settings (in settings.js).
+// On Tasks, a row swiped to either side is deleted; Undo brings it back.
 import { UI, EMBLEMS, ROUTINE_ICONS } from '../ui/art.js';
 import { $, h, guardSheet, shield } from '../ui/dom.js';
 import { PRESETS } from './presets.js';
@@ -20,6 +21,8 @@ import {
   skipToday,
   skipRoutine,
   putBack,
+  removeTask,
+  repeatsOf,
   giveBonus,
   isAway,
   doneToday,
@@ -31,6 +34,7 @@ import {
 } from './model.js';
 import { picOf, startWait, missingSets } from './home.js';
 import { checkPin } from './pin.js';
+import * as media from './media.js';
 import { buildPinPad } from './pinpad.js';
 import { buildSettings } from './settings.js';
 
@@ -41,17 +45,33 @@ const PAGES = [
   ['settings', 'Settings'],
 ];
 const HINTS = {
-  tasks: 'Routine adds a whole ready-made routine. Tap a task’s star to change what it earns, its pencil to edit, move or delete.',
+  tasks: 'Swipe a task to the side to delete it. Tap its star to change what it earns, its pencil to edit or move.',
   today: 'Send back: he does it again and keeps its stars. Not today: off his list for one day, days in a row kept.',
   week: 'The seven days before today. Only tasks that repeat are counted.',
   settings: 'Changes are saved as you make them.',
 };
 const STICKER_COUNT = Object.values(STICKER_IDS).flat().length;
 
+const UNDO_MS = 6000;
 let sheet = null; // "Add a routine", open: { el, back }
+let undoTimer = 0;
+let afterUndo = null; // tidies up once a delete can no longer be undone
 
-// Called when the screen changes or the page is drawn afresh: an open sheet goes with it.
+// The Undo pill goes; what was deleted stays deleted, and its photo and voice go too.
+function hideUndo() {
+  clearTimeout(undoTimer);
+  const pill = $('undo');
+  pill.classList.remove('show');
+  pill.onclick = null;
+  pill.inert = true;
+  const tidy = afterUndo;
+  afterUndo = null;
+  tidy?.();
+}
+
+// Called when the screen changes or the page is drawn afresh: an open sheet and an offered Undo go with it.
 export function leave() {
+  if (afterUndo) hideUndo();
   if (!sheet) return;
   sheet.el.remove();
   sheet.back.remove();
@@ -288,6 +308,7 @@ export function buildParents(ctx) {
       ...Object.entries(state.kids).map(([id, who]) => {
         // In the order of the day, as on the boy's own screen, under a heading for each routine.
         const tasks = allTasksOf(state, id);
+        const extras = repeatsOf(state, id);
         return h(
           'section',
           { class: 'box' },
@@ -316,6 +337,23 @@ export function buildParents(ctx) {
               },
               '+1 star',
             ),
+            // Ready-made tasks that are on his list more than once, from the time they could be added again
+            // and again: one tap takes the extra ones off. Shown only while there are any.
+            extras.length
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'act wide press',
+                    art: UI.trash,
+                    onclick: (e) => {
+                      startWait(e);
+                      deleteTasks(extras, `Removed ${plural(extras.length, 'repeated task')}`);
+                    },
+                  },
+                  `Remove ${plural(extras.length, 'repeated task')}`,
+                )
+              : null,
           ),
           tasks.length
             ? h(
@@ -328,7 +366,7 @@ export function buildParents(ctx) {
                   const head = i === 0 || tasks[i - 1].routine !== task.routine ? h('li', { class: 'grp', art: ROUTINE_ICONS[routine.id] }, routine.label) : null;
                   const row = h(
                     'li',
-                    {},
+                    { class: 'task' },
                     picOf(task),
                     h(
                       'span',
@@ -367,6 +405,7 @@ export function buildParents(ctx) {
                       onclick: () => leaveFor(() => (ctx.edit = task.id)),
                     }),
                   );
+                  swipeToDelete(row, [task], `Deleted ${task.name}`);
                   return head ? [head, row] : [row];
                 }),
               )
@@ -381,6 +420,126 @@ export function buildParents(ctx) {
     paint();
     cols.scrollTop = at[0];
     cols.querySelectorAll('.rows').forEach((list, i) => (list.scrollTop = at[i + 1] ?? 0));
+  }
+
+  // Deletes tasks at once and offers Undo for a few seconds. Undo puts everything back as it was, stars and
+  // days in a row included; their photos and voices are only dropped once Undo is gone.
+  function deleteTasks(tasks, text) {
+    if (afterUndo) hideUndo();
+    const before = structuredClone(state);
+    for (const task of tasks) removeTask(state, task.id, today);
+    ctx.save();
+    repaintTasks();
+    ctx.note(text);
+    const pill = $('undo');
+    pill.replaceChildren();
+    pill.insertAdjacentHTML('beforeend', UI.undo);
+    pill.append('Undo');
+    pill.onclick = () => {
+      afterUndo = null;
+      hideUndo();
+      for (const key of Object.keys(state)) delete state[key];
+      Object.assign(state, before);
+      ctx.save();
+      repaintTasks();
+      ctx.note('Put back');
+    };
+    // Bottom right, above the hint, clear of the note in the middle.
+    const box = $('app').getBoundingClientRect();
+    const foot = main.querySelector('.foot').getBoundingClientRect();
+    pill.style.top = `${foot.top - box.top - 72}px`;
+    pill.style.right = '20px';
+    pill.classList.add('show');
+    pill.inert = false;
+    afterUndo = () => media.sweep(state.tasks.map((task) => task.id));
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, UNDO_MS);
+  }
+
+  // A task row follows a finger to either side; let go far enough, or with a flick, and it is deleted.
+  // Up and down still scrolls the list. The pencil's Delete stays for anyone who prefers it.
+  function swipeToDelete(row, tasks, text) {
+    let pointer = null;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastT = 0;
+    let speed = 0;
+    let dx = 0;
+    let decided = false;
+    let dragging = false;
+    let gone = false; // it has been swiped off: it is deleted once, and no longer answers
+    let zone = null;
+    const place = (x, moving) => {
+      row.style.transition = moving ? 'none' : 'transform 220ms var(--ease-out), opacity 220ms var(--ease-out)';
+      row.style.transform = x ? `translateX(${x}px)` : '';
+    };
+    const end = () => {
+      zone?.remove();
+      zone = null;
+      row.classList.remove('swiping');
+    };
+    row.addEventListener('pointerdown', (e) => {
+      if (gone || pointer !== null || e.target.closest('button')) return;
+      pointer = e.pointerId;
+      startX = lastX = e.clientX;
+      startY = e.clientY;
+      lastT = e.timeStamp;
+      dx = 0;
+      speed = 0;
+      decided = false;
+      dragging = false;
+    });
+    row.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== pointer) return;
+      const mx = e.clientX - startX;
+      const my = e.clientY - startY;
+      if (!decided) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        decided = true;
+        dragging = Math.abs(mx) > Math.abs(my);
+        if (dragging) {
+          try {
+            row.setPointerCapture(pointer);
+          } catch {
+            /* the finger has already lifted */
+          }
+          // What shows where the row was: red, with a bin at each end.
+          zone = h('li', { class: 'delzone', 'aria-hidden': 'true' }, h('span', { art: UI.trash }), h('span', { art: UI.trash }));
+          zone.style.top = `${row.offsetTop}px`;
+          zone.style.height = `${row.offsetHeight}px`;
+          row.parentElement.append(zone);
+          row.classList.add('swiping');
+        }
+      }
+      if (!dragging) return;
+      dx = mx;
+      speed = (e.clientX - lastX) / Math.max(1, e.timeStamp - lastT);
+      lastX = e.clientX;
+      lastT = e.timeStamp;
+      place(dx, true);
+    });
+    const release = (e) => {
+      if (e.pointerId !== pointer) return;
+      pointer = null;
+      if (!dragging) return;
+      dragging = false;
+      const far = Math.abs(dx) > row.offsetWidth * 0.35;
+      const flick = Math.abs(speed) > 0.6 && Math.abs(dx) > 40 && Math.sign(speed) === Math.sign(dx);
+      if (e.type === 'pointerup' && (far || flick)) {
+        // It leaves on the side it was pushed to; the list closes up when it is drawn again.
+        gone = true;
+        place(Math.sign(dx) * row.offsetWidth * 1.1, false);
+        row.style.opacity = '0';
+        startWait(e, row.parentElement.getBoundingClientRect(), true); // the rows below move up: a tap there waits
+        setTimeout(() => deleteTasks(tasks, text), 200);
+        return;
+      }
+      place(0, false);
+      setTimeout(() => !dragging && end(), 230);
+    };
+    row.addEventListener('pointerup', release);
+    row.addEventListener('pointercancel', release);
   }
 
   // "Add a routine": the ready-made routines, each added whole in one tap. One a boy already has in full
@@ -483,6 +642,8 @@ export function buildParents(ctx) {
   // A boy's timer can be answered ("Did you finish?") on top of these pages: the numbers then change under them.
   // Settings shows none of them, and a field being typed in there is left alone.
   ctx.repaintParents = () => {
+    // The numbers changed under these pages: an Undo offered before that would undo the change too.
+    if (afterUndo) hideUndo();
     if (!main.isConnected || ctx.parentPage === 'settings') return;
     const at = places();
     show(ctx.parentPage);

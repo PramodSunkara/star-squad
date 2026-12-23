@@ -17,7 +17,7 @@ import {
   starsFor,
   cleanText,
   isForDay,
-  isOver,
+  hasPreset,
   repeatText,
   timerText,
   dayPlus,
@@ -63,28 +63,34 @@ export function buildAdd(ctx) {
   const who = state.kids[kidId];
   const leave = () => ctx.go(parent ? 'parents' : 'home');
   // A ready-made task tapped on the home screen arrives already picked.
-  const first = editing ? null : PRESETS.find((preset) => preset.preset === ctx.pick);
+  const first = editing ? null : PRESETS.find((preset) => preset.preset === ctx.pick && !hasPreset(state, kidId, preset.preset));
   ctx.pick = null;
   let form = editing ? fromTask(editing) : first ? fromPreset(first) : blank();
   const tomorrow = dayPlus(today, 1);
 
   /* ---------- ready-made ---------- */
 
-  // A tile fills in the details on the right. Nothing is added until Add is tapped, and a task may be added again.
+  // A tile fills in the details on the right. Nothing is added until Add is tapped. A ready-made task that is
+  // on the boy's list cannot be picked again: each can be there once.
   const tiles = h('div', { class: 'picks' });
   function paintTiles() {
     if (editing) return;
     tiles.replaceChildren(
       ...PRESETS.map((preset) => {
         const picked = form.preset === preset.preset;
-        const onList = state.tasks.some((task) => task.kid === kidId && task.preset === preset.preset && !isOver(task));
+        const onList = hasPreset(state, kidId, preset.preset);
         return h(
           'button',
           {
             type: 'button',
             class: 'pick press',
             'aria-pressed': String(picked),
+            'aria-disabled': onList ? 'true' : null,
             onclick: () => {
+              if (onList) {
+                ctx.note(`${who.name} has ${preset.name} already`);
+                return;
+              }
               const keep = { must: form.must, stars: form.stars };
               if (picked) {
                 form = { ...blank(), ...keep };
@@ -447,8 +453,10 @@ export function buildAdd(ctx) {
       return;
     }
     name.blur();
-    // A ready-made task given another name is the family's own task, so the ready-made one can be added again.
+    // A ready-made task given another name is the family's own task. One typed under a ready-made name is
+    // that ready-made task.
     if (form.preset && PRESETS.find((preset) => preset.preset === form.preset)?.name !== text) form.preset = null;
+    if (!editing && !form.preset) form.preset = PRESETS.find((preset) => preset.name.toLowerCase() === text.toLowerCase())?.preset ?? null;
     if (editing) {
       recording?.cancel();
       editTask(state, editing, { ...form, name: text }, today);
@@ -457,8 +465,12 @@ export function buildAdd(ctx) {
       leave();
       return;
     }
-    // "For both" leaves out a brother who has this ready-made task already: he would get it twice.
-    const hasIt = (id) => form.preset != null && state.tasks.some((item) => item.kid === id && item.preset === form.preset && !isOver(item));
+    // Each ready-made task can be on a boy's list once. "For both" leaves out a brother who has it already.
+    const hasIt = (id) => hasPreset(state, id, form.preset);
+    if (hasIt(kidId)) {
+      ctx.note(`${who.name} has ${text} already`);
+      return;
+    }
     const others = forBoth ? Object.keys(state.kids).filter((id) => id !== kidId) : [];
     const skipped = others.filter(hasIt);
     const [task] = [kidId, ...others.filter((id) => !skipped.includes(id))].map((id) => {
