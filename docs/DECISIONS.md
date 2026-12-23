@@ -293,3 +293,4 @@ One line per decision, newest last.
   - The arrow on the "Done today" line had taken the Restore picture by a name clash; it is its own small arrow now.
   - Parent tester's other finding (restore dropped a running day off) was the critic's, already fixed.
   - Left as it is: the refusal note for a date outside the allowed days still says "Pick a first and a last day" (the iPad's calendar does not offer those days).
+  - Little brother tester: with Undo still on screen, the open "Done today" list was covered by the pill and went stale after Undo. Opening the list now ends the Undo offer (a parent's "Send back" still takes a task back). His other finding (card and picture not level) was the big brother tester's, already fixed.

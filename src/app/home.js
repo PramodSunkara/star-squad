@@ -435,6 +435,7 @@ export function leave() {
 }
 function openDone(finished, log, stars) {
   if (doneSheet || cheer) return;
+  hideUndo(); // the list shows what is done as it stands: an Undo offer still open ends here, and would lie over it
   const back = h('div', { class: 'sheet-back' });
   const el = h(
     'div',
