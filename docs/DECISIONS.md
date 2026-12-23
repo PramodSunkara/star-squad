@@ -300,3 +300,4 @@ One line per decision, newest last.
   - Approver's note: a "New sticker!" cheer could land on top of the open "Done today" list. A cheer now waits until the list is closed.
   - Parent tester's note: "Also for BROTHER" with shorter days than the brother already has said "Both: day off until DAY". It says "Both have a day off" then.
   - Left as it is, for the owner if he asks: after "End" on a day when both boys had finished, the team bonus is not given later that day. In windows lower than about 700 px (not an iPad's Home Screen app) the picture rides up above the "Done today" line and is not level with the card.
+  - Little brother tester (round 18, 2 findings: one the big brother tester's, fixed above): a day off ended after both boys had finished gave no team bonus, while My stars showed two ticks and "+2". "End" now gives the bonus when both are finished; each boy is told on his own screen. (Changed from "left as it is" above: two reviewers ran into it.)

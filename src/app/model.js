@@ -646,6 +646,7 @@ export function endOff(state, kidId, today) {
     else list.splice(list.indexOf(time), 1);
   }
   syncDay(state, today);
+  giveTeam(state, today, []); // both had finished already: the team bonus comes now, and each is told on his screen
 }
 
 // Days off that have not begun are taken back whole.
