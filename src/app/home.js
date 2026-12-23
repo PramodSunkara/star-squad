@@ -411,6 +411,7 @@ function buildDoneLine(finished, log) {
       finished.length > few.length ? h('span', { class: 'extra', text: `+${finished.length - few.length}` }) : null,
     ),
     h('span', { class: 'got', art: UI.star }, String(stars)),
+    h('span', { class: 'opens', art: UI.open }), // it opens
   );
 }
 

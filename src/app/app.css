@@ -1366,6 +1366,17 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
   font-weight: 800;
 }
 
+.doneline .opens {
+  flex: none;
+  display: grid;
+  color: var(--ink-soft);
+}
+
+.doneline .opens svg {
+  width: 26px;
+  height: 26px;
+}
+
 button.doneline {
   width: 100%;
   color: var(--ink);

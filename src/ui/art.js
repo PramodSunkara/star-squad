@@ -115,6 +115,7 @@ const line = (d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-wid
 export const UI = {
   check: svg('0 0 24 24', line('M4.500 12.500l5 5L19.500 7')),
   back: svg('0 0 24 24', line('M14.500 5l-7 7 7 7')),
+  open: svg('0 0 24 24', line('M9 6l6 6-6 6')),
   off: svg('0 0 24 24', line('M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM6 18 18 6')),
   up: svg('0 0 24 24', line('M5 14.500l7-7 7 7')),
   down: svg('0 0 24 24', line('M5 9.500l7 7 7-7')),

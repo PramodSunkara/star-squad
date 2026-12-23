@@ -728,6 +728,8 @@ export function buildParents(ctx) {
             }),
           )
         : null,
+      // Asked before the days are picked: a tap on "Today" sets them and closes the sheet.
+      also,
       h(
         'div',
         { class: 'row' },
@@ -755,7 +757,6 @@ export function buildParents(ctx) {
           'Set these days',
         ),
       ),
-      also,
       h('button', { type: 'button', class: 'more press', onclick: close }, 'Close'),
     );
     $('app').append(back, el);
