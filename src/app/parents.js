@@ -485,6 +485,7 @@ export function buildParents(ctx) {
     const end = () => {
       zone?.remove();
       zone = null;
+      row.style.transition = '';
       row.classList.remove('swiping');
     };
     row.addEventListener('pointerdown', (e) => {

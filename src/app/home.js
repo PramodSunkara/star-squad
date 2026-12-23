@@ -20,6 +20,7 @@ import {
   undoFinish,
   teamNews,
   isOver,
+  presetOf,
   levelNews,
   addTask,
   removeTask,
@@ -277,7 +278,7 @@ function buildCard(task, isNext) {
 // Things to add, under the tasks still to do: a whole routine in one tap, or one ready-made task.
 // The ready-made tasks this boy does not have yet.
 function missingPresets(kidId = ctx.state.active) {
-  const have = new Set(ctx.state.tasks.filter((task) => task.kid === kidId && !isOver(task)).map((task) => task.preset));
+  const have = new Set(ctx.state.tasks.filter((task) => task.kid === kidId && !isOver(task)).map(presetOf));
   return PRESETS.filter((preset) => !have.has(preset.preset));
 }
 

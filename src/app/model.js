@@ -1,3 +1,4 @@
+import { PRESETS } from './presets.js';
 // The rules of the app as plain functions: no screen, no storage.
 // Names typed on the iPad live only in the saved data on that iPad, never in this code.
 
@@ -217,7 +218,10 @@ export const isOver = (task) => task.repeat === 'once' && task.doneDay != null;
 
 // Does this boy have this ready-made task on his list? Each can be there once; a finished one-day task does
 // not count. A second "Brush teeth" is made as the family's own task, under another name.
-export const presetTask = (state, kidId, preset) => (preset == null ? null : (state.tasks.find((task) => task.kid === kidId && task.preset === preset && !isOver(task)) ?? null));
+// Which ready-made task a task is: by its mark, or, for a task typed by hand, by carrying the same name.
+export const presetOf = (task) => task.preset ?? PRESETS.find((preset) => preset.name.toLowerCase() === String(task.name).trim().toLowerCase())?.preset ?? null;
+export const presetTask = (state, kidId, preset, except = null) =>
+  preset == null ? null : (state.tasks.find((task) => task.kid === kidId && task.id !== except && presetOf(task) === preset && !isOver(task)) ?? null);
 export const hasPreset = (state, kidId, preset) => presetTask(state, kidId, preset) != null;
 
 // Ready-made tasks a boy has more than once, from the time they could be added again and again: every one
@@ -225,9 +229,10 @@ export const hasPreset = (state, kidId, preset) => presetTask(state, kidId, pres
 export function repeatsOf(state, kidId) {
   const seen = new Set();
   return state.tasks.filter((task) => {
-    if (task.kid !== kidId || task.preset == null || isOver(task)) return false;
-    if (seen.has(task.preset)) return true;
-    seen.add(task.preset);
+    const preset = presetOf(task);
+    if (task.kid !== kidId || preset == null || isOver(task)) return false;
+    if (seen.has(preset)) return true;
+    seen.add(preset);
     return false;
   });
 }

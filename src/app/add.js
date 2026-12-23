@@ -75,7 +75,7 @@ export function buildAdd(ctx) {
   /* ---------- ready-made ---------- */
 
   // Why a ticked tile cannot be picked, with the days the task is on his list: it may not be on today's.
-  const hasAlready = (preset) => `${who.name} has ${preset.name} already (${repeatText(presetTask(state, kidId, preset.preset))})`;
+  const hasAlready = (preset, except = null) => `${who.name} has ${preset.name} already (${repeatText(presetTask(state, kidId, preset.preset, except))})`;
 
   // A tile fills in the details on the right. Nothing is added until Add is tapped. A ready-made task that is
   // on the boy's list cannot be picked again: each can be there once.
@@ -466,9 +466,9 @@ export function buildAdd(ctx) {
     if (!form.preset) form.preset = PRESETS.find((preset) => preset.name.toLowerCase() === text.toLowerCase())?.preset ?? null;
     if (editing) {
       // A task renamed to a ready-made task he has would be that task a second time.
-      const other = form.preset !== editing.preset ? presetTask(state, editing.kid, form.preset) : null;
-      if (other && other.id !== editing.id) {
-        ctx.note(hasAlready(PRESETS.find((preset) => preset.preset === form.preset)));
+      const renamed = text.toLowerCase() !== editing.name.toLowerCase();
+      if (renamed && presetTask(state, editing.kid, form.preset, editing.id)) {
+        ctx.note(hasAlready(PRESETS.find((preset) => preset.preset === form.preset), editing.id));
         return;
       }
       recording?.cancel();

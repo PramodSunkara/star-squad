@@ -615,6 +615,7 @@ body[data-screen='add'] #update.show {
 /* Parents. */
 .parents {
   grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr); /* a long line at the top never makes the page wider than the screen */
 }
 
 .parents .cols {
@@ -1229,6 +1230,17 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
 
 .awaytag[hidden] {
   display: none;
+}
+
+/* Upright there is less room beside the four tabs: the gaps close up so that the mark fits. */
+@media (orientation: portrait) {
+  .parents .bar {
+    gap: 8px;
+  }
+
+  .parents .tab {
+    padding: 0 15px;
+  }
 }
 
 /* A small card being dragged: on the top layer, over the big card, not cut off at the edge of its list. */
