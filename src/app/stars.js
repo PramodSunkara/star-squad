@@ -3,7 +3,7 @@ import { UI, ROUTINE_ICONS, EMBLEMS, STICKERS } from '../ui/art.js';
 import { $, h, guardSheet, shield } from '../ui/dom.js';
 import * as sound from './sound.js';
 import * as speech from './speech.js';
-import { THEMES, THEME_LABELS, STICKER_IDS, levelOf, starsToNext, streaksFor, dayDone, tasksFor } from './model.js';
+import { THEMES, THEME_LABELS, STICKER_IDS, levelOf, starsToNext, streaksFor, dayDone, tasksFor, wasAway } from './model.js';
 
 let peek = null; // the sticker shown big: { el, back }
 
@@ -73,7 +73,7 @@ export function buildStars(ctx) {
   const bonus = state.team[today]?.stars ?? state.settings.teamBonus;
   const teamDone = Boolean(state.team[today]); // won today; it stays won if a task is added afterwards
   // The goal needs both boys to have something to do today.
-  const teamOpen = Object.keys(state.kids).every((kidId) => tasksFor(state, kidId, today).length > 0);
+  const teamOpen = Object.keys(state.kids).every((kidId) => !wasAway(state, today, kidId) && tasksFor(state, kidId, today).length > 0);
 
   return h(
     'main',
@@ -129,17 +129,18 @@ export function buildStars(ctx) {
                   ? `Team goal reached: ${bonus} stars each`
                   : teamOpen
                     ? `Team goal: both finish today for ${bonus} stars each`
-                    : 'Team goal: not today, one of you has no tasks',
+                    : 'Team goal: not today, one of you has no tasks or a day off',
               },
               ...Object.entries(state.kids).map(([kidId, each]) => {
                 const done = teamDone || dayDone(state, kidId, today);
-                const any = tasksFor(state, kidId, today).length > 0;
+                const dayOff = wasAway(state, today, kidId);
+                const any = !dayOff && tasksFor(state, kidId, today).length > 0;
                 return h(
                   'span',
                   { class: `mate${done ? ' done' : ''}` },
                   h('span', { class: 'emblem', art: EMBLEMS[each.theme] }),
                   h('span', { class: 'label', text: each.name }),
-                  done ? h('span', { class: 'tick', art: UI.check }) : any ? null : h('span', { class: 'sub', text: 'No tasks' }),
+                  done ? h('span', { class: 'tick', art: UI.check }) : any ? null : h('span', { class: 'sub', text: dayOff ? 'Day off' : 'No tasks' }),
                 );
               }),
               // Won: a filled badge with a tick. Still to win: the stars on offer. Cannot be won today: nothing.

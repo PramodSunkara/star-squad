@@ -93,6 +93,7 @@ async function go(next, prepare) {
   home.reset();
   leaveStars();
   leaveParents();
+  home.leave();
   speech.hush();
   sound.setQuiet(ctx.state.settings.muted);
   media.stopVoice();

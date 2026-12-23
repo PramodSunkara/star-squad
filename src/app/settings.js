@@ -13,12 +13,8 @@ import {
   cleanSettings,
   cleanText,
   sameName,
-  dayText,
   daysBetween,
   levelOf,
-  isAway,
-  awayOf,
-  setAway,
 } from './model.js';
 import { makeBackup } from './backup.js';
 import { chooseBackup, describeBackup, applyBackup } from './restore.js';
@@ -61,41 +57,6 @@ export function buildSettings(ctx, redraw, leave) {
     }
     paint();
     return row(label, h('div', { class: 'step', role: 'group', 'aria-label': label }, less, text, more));
-  }
-
-  // "Away": on a trip or a sick day, a day without a finished routine does not end its days in a row.
-  // Each boy has his own switch: one may be at home while his brother is away.
-  function awayRow() {
-    const ids = Object.keys(state.kids);
-    const text = () => {
-      const gone = ids.filter((id) => isAway(state, id));
-      if (!gone.length) return 'On a trip or a sick day: days in a row are kept.';
-      return `${gone.map((id) => `${state.kids[id].name} since ${dayText(awayOf(state, id).from)}`).join(' · ')}. Days in a row are kept.`;
-    };
-    const fine = h('p', { class: 'fine2', text: text() });
-    const buttons = ids.map((id) => {
-      const who = state.kids[id];
-      const button = h(
-        'button',
-        {
-          type: 'button',
-          class: 'opt press',
-          'aria-pressed': String(isAway(state, id)),
-          'aria-label': `${who.name} is away`,
-          art: EMBLEMS[who.theme],
-          onclick: () => {
-            setAway(state, id, !isAway(state, id), ctx.today);
-            button.setAttribute('aria-pressed', String(isAway(state, id)));
-            fine.textContent = text();
-            saved();
-            ctx.paintAway?.(); // the mark at the top of the parent pages
-          },
-        },
-        who.name,
-      );
-      return button;
-    });
-    return h('div', { class: 'away' }, row('Who is away', h('div', { class: 'opts', role: 'group', 'aria-label': 'Who is away' }, ...buttons)), fine);
   }
 
   /* ---------- stars and levels ---------- */
@@ -146,7 +107,6 @@ export function buildSettings(ctx, redraw, leave) {
     stepper('A task earns', 'starsPerTask', 1, STARS_MAX, 'star'),
     stepper('Beating the timer adds', 'onTimeBonus', 0, 3, 'star'),
     stepper('Team bonus, each', 'teamBonus', 0, 5, 'star'),
-    awayRow(),
     h('h3', { text: 'Stars needed for each level' }),
     levels,
   );

@@ -184,10 +184,13 @@ export const ROUTINE_ICONS = {
     `<path d="M30 6a18 18 0 1 0 14 26 15 15 0 0 1-14-26z" fill="#A78BFA"/>
     <path d="M12 8l1.800 4.700 4.700 1.800-4.700 1.800L12 21l-1.800-4.700-4.700-1.800 4.700-1.800z" fill="#FFC83D"/>`,
   ),
+  // Any time of the day: a clock face, half day and half night.
   anytime: svg(
     '0 0 48 48',
-    `<circle cx="24" cy="24" r="19" fill="#2DD4BF"/>
-    <path d="M24 10l3.600 10.400L38 24l-10.400 3.600L24 38l-3.600-10.400L10 24l10.400-3.600z" fill="#FFFFFF"/>`,
+    `<circle cx="24" cy="24" r="19" fill="#FFC83D"/>
+    <path d="M24 5a19 19 0 0 1 0 38z" fill="#7C5CFF"/>
+    <circle cx="24" cy="24" r="12.500" fill="#FFFFFF"/>
+    <path d="M24 16.500V24l5 3.500" fill="none" stroke="#231A5C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
   ),
 };
 

@@ -21,6 +21,9 @@ import {
   teamNews,
   isOver,
   presetOf,
+  offUntil,
+  dayText,
+  dayPlus,
   levelNews,
   addTask,
   removeTask,
@@ -290,10 +293,10 @@ export function missingSets(kidId = ctx.state.active) {
 
 // Everything is done and there is nothing left to offer: his own emblem, bobbing, fills the free half.
 // A tap on it says the words, for a boy who cannot read them yet.
-function buildRest() {
+function buildRest(dayOff = false) {
   const who = kid();
-  const words = 'See you tomorrow!';
-  const say = () => who.readAloud && !sound.isQuiet() && speech.say(`All done! ${words}`, ctx.state.settings.voice);
+  const words = dayOff ? 'Enjoy your day off!' : 'See you tomorrow!';
+  const say = () => who.readAloud && !sound.isQuiet() && speech.say(dayOff ? words : `All done! ${words}`, ctx.state.settings.voice);
   return h(
     'div',
     { class: 'rest' },
@@ -391,9 +394,15 @@ function buildDoneLine(finished, log) {
   if (!finished.length) return null;
   const stars = finished.reduce((sum, task) => sum + (log[task.id]?.stars ?? 0), 0);
   const few = finished.slice(0, 6);
+  // A tap opens the list of what he finished, with the stars for each.
   return h(
-    'div',
-    { class: 'doneline', role: 'group', 'aria-label': `Done today: ${finished.length} ${finished.length === 1 ? 'task' : 'tasks'}, ${stars} ${stars === 1 ? 'star' : 'stars'}` },
+    'button',
+    {
+      type: 'button',
+      class: 'doneline press',
+      'aria-label': `Done today: ${finished.length} ${finished.length === 1 ? 'task' : 'tasks'}, ${stars} ${stars === 1 ? 'star' : 'stars'}. Show the list`,
+      onclick: () => !busy && openDone(finished, log, stars),
+    },
     h('span', { class: 'lead', text: 'Done today' }),
     h(
       'span',
@@ -403,6 +412,47 @@ function buildDoneLine(finished, log) {
     ),
     h('span', { class: 'got', art: UI.star }, String(stars)),
   );
+}
+
+// "Done today", opened: every task he finished today, newest first, with its stars. Only to look at.
+let doneSheet = null;
+function closeDone() {
+  if (!doneSheet) return;
+  const { el, back } = doneSheet;
+  doneSheet = null;
+  el.classList.remove('open');
+  back.classList.remove('open');
+  setTimeout(() => el.remove(), 450);
+  shield(back);
+}
+// Called when the screen changes: an open list goes with it.
+export function leave() {
+  if (!doneSheet) return;
+  doneSheet.el.remove();
+  doneSheet.back.remove();
+  doneSheet = null;
+}
+function openDone(finished, log, stars) {
+  if (doneSheet || cheer) return;
+  const back = h('div', { class: 'sheet-back' });
+  const el = h(
+    'div',
+    { class: 'sheet donelist', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Done today' },
+    h('h2', {}, 'Done today', h('span', { class: 'got', art: UI.star }, String(stars))),
+    h(
+      'ul',
+      { class: 'rows' },
+      ...finished.map((task) => h('li', {}, picOf(task), h('span', { class: 'name', text: task.name }), h('span', { class: 'got', art: UI.star }, String(log[task.id]?.stars ?? 0)))),
+    ),
+    h('button', { type: 'button', class: 'more press', onclick: closeDone }, 'Close'),
+  );
+  $('app').append(back, el);
+  const settled = guardSheet(el, back);
+  back.addEventListener('click', () => settled() && closeDone());
+  el.getBoundingClientRect(); // so it slides up from below instead of just appearing
+  back.classList.add('open');
+  el.classList.add('open');
+  doneSheet = { el, back };
 }
 
 export function buildHome() {
@@ -425,7 +475,11 @@ export function buildHome() {
   }
   // Everything done and no ready-made task left to offer: the picture stands alone above the Done line, on
   // one line with "All done!". His own task is one tap away, on "Add a task" under "All done!".
-  if (all.length && !next && (!MAY_ADD[state.active] || !missingPresets().length)) later.append(buildRest());
+  // A day off (set by a parent): nothing to do and nothing to add, only the picture.
+  const until = offUntil(state, state.active, today); // undefined: not a day off
+  const dayOff = until !== undefined;
+  if (dayOff) later.append(buildRest(true));
+  else if (all.length && !next && (!MAY_ADD[state.active] || !missingPresets().length)) later.append(buildRest());
   else later.append(...buildMore());
   const doneLine = buildDoneLine(finished, log);
   if (doneLine) later.append(doneLine);
@@ -454,7 +508,22 @@ export function buildHome() {
 
   // Left side: the Next card keeps its place and size all day.
   let now;
-  if (!all.length) {
+  if (dayOff) {
+    now = h(
+      'section',
+      { class: 'now solo' },
+      h(
+        'div',
+        { class: 'swipe next alldone' },
+        h(
+          'div',
+          { class: 'card' },
+          h('p', { text: 'Day off!' }),
+          until === null ? null : h('p', { class: 'back', text: until === today ? 'Tasks are back tomorrow' : `Tasks are back on ${dayText(dayPlus(until, 1))}` }),
+        ),
+      ),
+    );
+  } else if (!all.length) {
     now = h(
       'section',
       { class: 'now solo' },

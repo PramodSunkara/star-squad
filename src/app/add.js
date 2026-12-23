@@ -19,6 +19,7 @@ import {
   isForDay,
   hasPreset,
   presetTask,
+  wasAway,
   repeatText,
   timerText,
   dayPlus,
@@ -499,7 +500,9 @@ export function buildAdd(ctx) {
     forBoth = false;
     paintTiles();
     refresh();
-    ctx.note(`${isForDay(task, today) ? `Added${forWhom}` : `Added${forWhom}, for ${repeatText(task)}`}${already}`);
+    // On his day off it does not show today: say so.
+    const later = wasAway(state, today, kidId) && isForDay(task, today) ? ', for after the day off' : '';
+    ctx.note(`${isForDay(task, today) ? `Added${forWhom}${later}` : `Added${forWhom}, for ${repeatText(task)}`}${already}`);
   }
 
   if (editing) name.value = editing.name;

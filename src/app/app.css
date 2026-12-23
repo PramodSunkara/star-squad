@@ -1366,6 +1366,106 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
   font-weight: 800;
 }
 
+button.doneline {
+  width: 100%;
+  color: var(--ink);
+  text-align: left;
+}
+
+/* "Done today", opened: what he finished, with the stars for each. */
+.sheet.donelist {
+  max-height: 86%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.sheet.donelist h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 30px;
+}
+
+.sheet.donelist .rows {
+  width: min(100%, 560px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet.donelist .rows li {
+  min-height: 64px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.sheet.donelist .rows .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A day off, on the boy's own screen: when the tasks are back, under "Day off!". */
+.alldone .card p.back {
+  margin-top: 8px;
+  font-size: 22px;
+  color: var(--ink-soft);
+}
+
+/* Parents, Today: the Days off button and its sheet. */
+.act[aria-pressed='true'] {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.sheet.daysoff {
+  max-height: 92%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 14px;
+}
+
+.sheet.daysoff .fine2 {
+  margin: 0;
+  text-align: center;
+}
+
+.sheet.daysoff .rows {
+  width: min(100%, 560px);
+}
+
+.sheet.daysoff .rows .words {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet.daysoff .dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.sheet.daysoff .dates label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.sheet.daysoff .dates input {
+  min-height: 60px;
+  padding: 0 12px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+}
+
 .doneline .lead {
   flex: none;
 }

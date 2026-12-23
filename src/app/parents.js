@@ -24,7 +24,17 @@ import {
   removeTask,
   repeatsOf,
   giveBonus,
-  isAway,
+  wasAway,
+  offTimes,
+  offUntil,
+  addOff,
+  endOff,
+  removeOff,
+  dayPlus,
+  dayText,
+  weekdayOf,
+  lastPlanDay,
+  planDay,
   doneToday,
   sendBack,
   addTask,
@@ -46,7 +56,7 @@ const PAGES = [
 ];
 const HINTS = {
   tasks: 'Swipe a task to the side to delete it. Tap its star to change what it earns, its pencil to edit or move.',
-  today: 'Send back: he does it again and keeps its stars. Not today: off his list for one day, days in a row kept.',
+  today: 'Days off: no tasks on the days you pick. Not today: one task or routine off for today. Send back: he does it again.',
   week: 'The seven days before today. Only tasks that repeat are counted.',
   settings: 'Changes are saved as you make them.',
 };
@@ -133,6 +143,7 @@ export function buildParents(ctx) {
         const all = tasksFor(state, id, today).length;
         const left = pendingFor(state, id, today);
         const off = offFor(state, id, today);
+        const until = offUntil(state, id, today); // undefined: not a day off
         const { level } = levelOf(who.stars, state.settings);
         // A row of what is still to do, or of what a parent took off today's list.
         const todo = (task, isOff) =>
@@ -193,7 +204,23 @@ export function buildParents(ctx) {
             class: 'totals',
             text: `Level ${level} · ${plural(starsToNext(who.stars, state.settings), 'star')} to Level ${level + 1} · ${who.stickers.length} of ${STICKER_COUNT} stickers`,
           }),
-          h('h3', { text: all ? `${done.length} of ${all} done today` : 'No tasks today' }),
+          h(
+            'div',
+            { class: 'acts' },
+            h(
+              'button',
+              {
+                type: 'button',
+                class: 'act press',
+                art: UI.off,
+                'aria-pressed': String(until !== undefined),
+                'aria-label': until !== undefined ? `${who.name}: day off ${untilText(until)}. Change` : `Days off for ${who.name}`,
+                onclick: () => showDaysOff(id),
+              },
+              until !== undefined ? `Day off ${untilText(until)}` : 'Days off',
+            ),
+          ),
+          h('h3', { text: until !== undefined ? (done.length ? `Day off · ${done.length} done before` : 'Day off') : all ? `${done.length} of ${all} done today` : 'No tasks today' }),
           done.length
             ? h(
                 'ul',
@@ -610,11 +637,141 @@ export function buildParents(ctx) {
     sheet = { el, back };
   }
 
-  // A mark beside "Parents" on every page while a boy is away, so the switch in Settings is not forgotten.
+  // "Days off" for one boy: today, this week, until a parent ends it, or dates from the iPad's calendar.
+  // On a day off he has no tasks to do; they come back by themselves, and his days in a row are kept.
+  const untilText = (until) => (until === null ? 'until you end it' : until === today ? 'today' : `until ${dayText(until)}`);
+  function showDaysOff(id) {
+    if (sheet) return;
+    const who = state.kids[id];
+    const brotherId = Object.keys(state.kids).find((other) => other !== id);
+    let both = false;
+    const close = () => {
+      if (!sheet) return;
+      const { el, back } = sheet;
+      sheet = null;
+      el.classList.remove('open');
+      back.classList.remove('open');
+      setTimeout(() => el.remove(), 450);
+      shield(back);
+    };
+    const after = (text) => {
+      ctx.save();
+      close();
+      repaint();
+      ctx.paintAway();
+      ctx.note(text);
+    };
+    const give = (from, to) => {
+      if (!sheet) return;
+      const ids = both && brotherId ? [id, brotherId] : [id];
+      if (!addOff(state, ids, from, to, today)) {
+        ctx.note('Pick a first and a last day');
+        return;
+      }
+      const whose = ids.length > 1 ? 'Both' : who.name;
+      after(from > today ? `${whose}: days off from ${dayText(from)}` : `${whose}: day off ${untilText(to)}`);
+    };
+    const sunday = dayPlus(today, (7 - weekdayOf(today)) % 7);
+    const times = offTimes(state, id, today);
+    const fromInput = h('input', { type: 'date', min: today, max: lastPlanDay(today), 'aria-label': 'First day off' });
+    const toInput = h('input', { type: 'date', min: today, max: lastPlanDay(today), 'aria-label': 'Last day off' });
+    fromInput.value = today;
+    const also = brotherId
+      ? h(
+          'button',
+          {
+            type: 'button',
+            class: 'opt press',
+            'aria-pressed': 'false',
+            onclick: () => {
+              both = !both;
+              also.setAttribute('aria-pressed', String(both));
+            },
+          },
+          `Also for ${state.kids[brotherId].name}`,
+        )
+      : null;
+    const back = h('div', { class: 'sheet-back' });
+    const el = h(
+      'div',
+      { class: 'sheet routines daysoff', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Days off for ${who.name}` },
+      h('h2', { text: `Days off for ${who.name}` }),
+      h('p', { class: 'fine2', text: 'No tasks on a day off. They come back by themselves, and days in a row are kept.' }),
+      times.length
+        ? h(
+            'ul',
+            { class: 'rows' },
+            ...times.map((time) => {
+              const now = time.from <= today;
+              const text = now ? `Day off ${untilText(time.to)}` : time.to === time.from ? dayText(time.from) : `${dayText(time.from)} to ${dayText(time.to)}`;
+              return h(
+                'li',
+                {},
+                h('span', { class: 'words' }, h('span', { class: 'name', text }), !time.kid ? h('span', { class: 'sub', text: 'Both boys' }) : null),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'sendback press',
+                    art: UI.redo,
+                    'aria-label': now ? `End ${who.name}’s days off` : `Remove ${who.name}’s days off from ${dayText(time.from)}`,
+                    onclick: () => {
+                      if (!sheet) return;
+                      if (now) endOff(state, id, today);
+                      else removeOff(state, time);
+                      after(now ? `${who.name}’s tasks are back` : 'Removed');
+                    },
+                  },
+                  now ? 'End' : 'Remove',
+                ),
+              );
+            }),
+          )
+        : null,
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { type: 'button', class: 'set press', onclick: () => give(today, today) }, 'Today'),
+        sunday > today ? h('button', { type: 'button', class: 'set press', onclick: () => give(today, sunday) }, 'This week') : null,
+        h('button', { type: 'button', class: 'set press', onclick: () => give(today, null) }, 'Until I end it'),
+      ),
+      h(
+        'div',
+        { class: 'dates' },
+        h('label', {}, h('span', { text: 'From' }), fromInput),
+        h('label', {}, h('span', { text: 'To' }), toInput),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'set press',
+            onclick: () => {
+              const from = planDay(fromInput.value, today);
+              const to = planDay(toInput.value, today);
+              if (!from || !to || to < from) ctx.note('Pick a first and a last day');
+              else give(from, to);
+            },
+          },
+          'Set these days',
+        ),
+      ),
+      also,
+      h('button', { type: 'button', class: 'more press', onclick: close }, 'Close'),
+    );
+    $('app').append(back, el);
+    const settled = guardSheet(el, back);
+    back.addEventListener('click', () => settled() && close());
+    el.getBoundingClientRect(); // so it slides up from below instead of just appearing
+    back.classList.add('open');
+    el.classList.add('open');
+    sheet = { el, back };
+  }
+
+  // A mark beside "Parents" on every page on a boy's day off, so that it is not forgotten.
   const awayTag = h('span', { class: 'awaytag' });
   ctx.paintAway = () => {
-    const gone = Object.keys(state.kids).filter((id) => isAway(state, id));
-    awayTag.textContent = gone.length > 1 ? 'Both away' : gone.length ? `${state.kids[gone[0]].name} away` : '';
+    const gone = Object.keys(state.kids).filter((id) => wasAway(state, today, id));
+    awayTag.textContent = gone.length > 1 ? 'Both: day off' : gone.length ? `${state.kids[gone[0]].name}: day off` : '';
     awayTag.hidden = !gone.length;
   };
   ctx.paintAway();
