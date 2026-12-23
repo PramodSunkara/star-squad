@@ -241,8 +241,9 @@ export function buildParents(ctx) {
         const tasks = allTasksOf(state, id);
         // A whole ready-made routine in one tap, as on the big brother's own screen.
         const sets = missingSets(id);
-        const addSet = (presets) => {
+        const addSet = (presets, e) => {
           for (const preset of presets) addTask(state, id, preset, today);
+          startWait(e); // the next chip slides under the finger: a second tap there does nothing
           ctx.save();
           paint();
           ctx.note(`Added ${presets.length} for ${who.name}`);
@@ -275,7 +276,7 @@ export function buildParents(ctx) {
                       class: 'set press',
                       'aria-label': `Add the ${routine.label} routine for ${who.name}: ${presets.length} ${presets.length === 1 ? 'task' : 'tasks'}`,
                       art: ROUTINE_ICONS[routine.id],
-                      onclick: () => addSet(presets),
+                      onclick: (e) => addSet(presets, e),
                     },
                     h('span', { text: routine.label }),
                     h('span', { class: 'n', text: `+${presets.length}` }),

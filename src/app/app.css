@@ -1957,6 +1957,11 @@ button.score {
     grid-template-rows: auto minmax(0, 1fr);
   }
 
+  /* With "Add a routine" under the name, the list is the third row: it is the one that gives way and scrolls. */
+  .parents[data-page='tasks'] .box:has(> .sets) {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
   .parents[data-page='tasks'] .rows {
     min-height: 0;
     overflow-y: auto;
