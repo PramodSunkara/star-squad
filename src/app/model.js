@@ -314,7 +314,9 @@ export function complete(state, task, day, at, onTime = false) {
   if (isDone(state, task, day)) return null;
   const sentBack = state.done[day]?.[task.id];
   if (task.repeat === 'once') task.doneDay = day;
-  if (state.timers[task.kid]?.taskId === task.id) state.timers[task.kid] = null;
+  // Its timer stops like any other: one that had run out leaves its mark, so "Yes", Undo and a new Start
+  // win no bonus that day.
+  if (state.timers[task.kid]?.taskId === task.id) stopTimer(state, task.kid, at);
   if (sentBack) {
     state.done[day][task.id] = { at, stars: sentBack.stars, again: true };
     return 0;
