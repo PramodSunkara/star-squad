@@ -389,7 +389,9 @@ export function buildSettings(ctx, redraw, leave) {
         onclick: async () => {
           ctx.note('Checking');
           const found = await ctx.checkUpdate();
-          ctx.note(found === 'found' ? 'Update found' : found === 'current' ? 'Up to date' : 'Cannot check now');
+          // A new version starts by itself: nothing more to find or tap. Otherwise the answer names the version.
+          if (found === 'found') ctx.applyUpdate();
+          ctx.note(found === 'found' ? 'New version found. Updating' : found === 'current' ? `Version ${ctx.version} is the newest` : 'Cannot check now. Is the iPad online?');
         },
       }),
     ),

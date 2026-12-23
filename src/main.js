@@ -233,16 +233,25 @@ document.addEventListener('click', () => sound.unlock(), true);
 document.addEventListener('click', () => speech.prime()); // after the tap's own handlers, which may speak themselves
 
 // A new version waits until someone taps Update, so it never reloads in the middle of a task.
+// A parent who taps "Check for update" has asked for it: then it starts by itself as soon as it is downloaded.
 let worker = null;
+let ready = false; // a new version is downloaded and waits
+let wanted = false; // a parent asked for it
+function applyUpdate() {
+  updateSW(true);
+  // A copy still on its very first load is not told when the new version takes over, so it loads again itself.
+  setTimeout(() => location.reload(), 2000);
+}
 const updateSW = registerSW({
   onNeedRefresh() {
+    ready = true;
+    if (wanted) {
+      applyUpdate();
+      return;
+    }
     const pill = $('update');
     pill.textContent = 'Update';
-    pill.onclick = () => {
-      updateSW(true);
-      // A copy still on its very first load is not told when the new version takes over, so it loads again itself.
-      setTimeout(() => location.reload(), 2000);
-    };
+    pill.onclick = applyUpdate;
     pill.classList.add('show');
     document.body.classList.add('update-ready');
   },
@@ -264,6 +273,20 @@ async function checkUpdate() {
   return worker.installing || worker.waiting ? 'found' : 'current';
 }
 ctx.checkUpdate = checkUpdate;
+// Asked for by a parent: the new version starts now, or the moment its download ends.
+ctx.applyUpdate = () => {
+  wanted = true;
+  if (ready) {
+    applyUpdate();
+    return;
+  }
+  const coming = worker?.installing;
+  coming?.addEventListener('statechange', () => {
+    if (coming.state !== 'redundant') return;
+    wanted = false; // the download failed
+    ctx.note('Cannot update now');
+  });
+};
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') checkUpdate();
 });
