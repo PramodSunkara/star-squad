@@ -425,6 +425,7 @@ function closeDone() {
   back.classList.remove('open');
   setTimeout(() => el.remove(), 450);
   shield(back);
+  showCheers(450); // a cheer that waited behind the list
 }
 // Called when the screen changes: an open list goes with it.
 export function leave() {
@@ -871,7 +872,7 @@ function showCheers(wait = 0) {
   cheerTimer = setTimeout(() => {
     const list = waiting(ctx.state.active);
     const onHome = document.body.dataset.screen === 'home';
-    if (cheer || held || !onHome || !list.length) return;
+    if (cheer || held || doneSheet || !onHome || !list.length) return; // behind the open "Done today" list a cheer waits
     openCheer(list[0]); // it leaves the list when he closes it
   }, wait);
 }

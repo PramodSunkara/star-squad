@@ -294,3 +294,9 @@ One line per decision, newest last.
   - Parent tester's other finding (restore dropped a running day off) was the critic's, already fixed.
   - Left as it is: the refusal note for a date outside the allowed days still says "Pick a first and a last day" (the iPad's calendar does not offer those days).
   - Little brother tester: with Undo still on screen, the open "Done today" list was covered by the pill and went stale after Undo. Opening the list now ends the Undo offer (a parent's "Send back" still takes a task back). His other finding (card and picture not level) was the big brother tester's, already fixed.
+- 2026-12-23: Round 18 on the second 0.8.0 build. Parent tester: CLEAN. Approver: APPROVED. Critic: 1 minor. Big brother tester: 1 minor. Fixed in the code:
+  - Critic: the schema 6 step shortened every ended away time, also long past ones, and that could cost days in a row (his example: 14 became 3). Now only a time that ended TODAY is shortened (that is the one that would hide today's tasks); older ones stay as they were. `migrate` and `readBackup` take the time of the call to know today.
+  - Big brother tester: on My stars a boy who had finished everything before his day off showed a tick in the Team goal row although no bonus comes. He shows "Day off" now.
+  - Approver's note: a "New sticker!" cheer could land on top of the open "Done today" list. A cheer now waits until the list is closed.
+  - Parent tester's note: "Also for BROTHER" with shorter days than the brother already has said "Both: day off until DAY". It says "Both have a day off" then.
+  - Left as it is, for the owner if he asks: after "End" on a day when both boys had finished, the team bonus is not given later that day. In windows lower than about 700 px (not an iPad's Home Screen app) the picture rides up above the "Done today" line and is not level with the card.

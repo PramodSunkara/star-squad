@@ -173,7 +173,7 @@ function cleanState(raw) {
 
 // Reads a backup file's text. Answers { state, media, savedAt } or throws with a short reason.
 // The PIN is never taken from a file: the caller keeps the one already on the iPad.
-export function readBackup(text) {
+export function readBackup(text, now = new Date()) {
   if (typeof text !== 'string' || text.length > BACKUP_MAX_BYTES) throw new Error('This file is too big to be a backup.');
   let body;
   try {
@@ -184,7 +184,7 @@ export function readBackup(text) {
   if (!isObject(body) || body.app !== 'star-squad' || body.kind !== 'backup' || !isObject(body.state)) throw bad();
   let migrated;
   try {
-    migrated = migrate(body.state);
+    migrated = migrate(body.state, now);
   } catch (error) {
     throw /newer version/.test(error?.message) ? new Error('This backup is from a newer version of the app. Update first.') : bad();
   }

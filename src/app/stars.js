@@ -132,8 +132,8 @@ export function buildStars(ctx) {
                     : 'Team goal: not today, one of you has no tasks or a day off',
               },
               ...Object.entries(state.kids).map(([kidId, each]) => {
-                const done = teamDone || dayDone(state, kidId, today);
                 const dayOff = wasAway(state, today, kidId);
+                const done = teamDone || (!dayOff && dayDone(state, kidId, today)); // on a day off: "Day off", also when he had finished
                 const any = !dayOff && tasksFor(state, kidId, today).length > 0;
                 return h(
                   'span',

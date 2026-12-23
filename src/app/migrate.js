@@ -1,5 +1,5 @@
 // Brings saved data from an older version of the app up to this one. No screen, no storage.
-import { SCHEMA, levelOf, syncDay, dayPlus } from './model.js';
+import { SCHEMA, levelOf, syncDay, dayPlus, dayKey } from './model.js';
 
 // One step per schema change: MIGRATIONS[1] turns version 1 data into version 2, and so on.
 const MIGRATIONS = {
@@ -49,19 +49,27 @@ const MIGRATIONS = {
     state.lastBackup = null;
   },
   // Version 6 turned "away" into days off, on which a boy has no tasks. A time away used to end on the day it
-  // was switched off, when he was back; days off end on the last day without tasks, the day before.
-  5: (state) => {
-    state.away = (state.away ?? [])
-      .map((time) => (time.to === null ? time : { ...time, to: dayPlus(time.to, -1) }))
-      .filter((time) => time.to === null || time.to >= time.from);
+  // was switched off, when he was back: one switched off today would now hide today's tasks, so it ends
+  // yesterday. Older ones stay as they are: there the last day only excuses a routine, as it did before.
+  5: (state, today) => {
+    state.away = (Array.isArray(state.away) ? state.away : [])
+      .map((time) => (time?.to === today ? { ...time, to: dayPlus(today, -1) } : time))
+      .filter((time) => !time || time.to === null || !(time.to < time.from));
   },
 };
 
-export function migrate(state) {
+// The app's day for data whose settings are not checked yet (a backup file).
+function todayOf(state, now) {
+  const hour = state.settings?.rolloverHour;
+  return dayKey(now, Number.isInteger(hour) && hour >= 0 && hour <= 6 ? hour : 4);
+}
+
+export function migrate(state, now = new Date()) {
   if (!Number.isInteger(state?.schema) || state.schema < 1) throw new Error('Saved data is not readable.');
   if (state.schema > SCHEMA) throw new Error('Saved data is from a newer version of the app.');
+  const today = todayOf(state, now);
   while (state.schema < SCHEMA) {
-    MIGRATIONS[state.schema](state);
+    MIGRATIONS[state.schema](state, today);
     state.schema += 1;
   }
   return state;

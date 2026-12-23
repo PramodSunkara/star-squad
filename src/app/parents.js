@@ -670,7 +670,9 @@ export function buildParents(ctx) {
         return;
       }
       const whose = ids.length > 1 ? 'Both' : who.name;
-      after(from > today ? `${whose}: days off from ${dayText(from)}` : `${whose}: day off ${untilText(to)}`);
+      // His brother may already have longer days off than these: then the note names no last day.
+      const same = ids.every((kidId) => offUntil(state, kidId, today) === to);
+      after(from > today ? `${whose}: days off from ${dayText(from)}` : same ? `${whose}: day off ${untilText(to)}` : 'Both have a day off');
     };
     const sunday = dayPlus(today, (7 - weekdayOf(today)) % 7);
     // What runs today is one row with one "End", however many entries (older data) it is made of.
