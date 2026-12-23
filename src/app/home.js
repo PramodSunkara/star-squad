@@ -429,10 +429,9 @@ export function buildHome() {
   const doneLine = buildDoneLine(finished, log);
   if (doneLine) later.append(doneLine);
 
-  // With nothing to add offered beside it, the card itself carries the way to more tasks. The big brother's
-  // opens Add a task; the little brother's asks for the parents' PIN first.
+  // With nothing left to do, the card itself always carries the way to more tasks, whatever is offered
+  // beside it. The big brother's opens Add a task; the little brother's asks for the parents' PIN first.
   const mayAdd = MAY_ADD[state.active];
-  const addHere = !mayAdd || Boolean(all.length && !next && !missingPresets().length);
   const addMore = () =>
     h(
       'button',
@@ -459,7 +458,7 @@ export function buildHome() {
       h(
         'div',
         { class: 'swipe next alldone' },
-        h('div', { class: 'card' }, h('p', { text: 'No tasks today' }), addHere ? addMore() : null),
+        h('div', { class: 'card' }, h('p', { text: 'No tasks today' }), addMore()),
       ),
     );
   } else {
@@ -476,7 +475,7 @@ export function buildHome() {
       ),
       next
         ? buildCard(next, true)
-        : h('div', { class: `swipe next alldone${addHere ? ' withadd' : ''}` }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }), addHere ? addMore() : null)),
+        : h('div', { class: 'swipe next alldone withadd' }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }), addMore())),
     );
   }
   // No tasks and nothing to offer beside them: the one card stands in the middle of the screen.
