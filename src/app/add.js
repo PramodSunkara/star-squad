@@ -460,8 +460,14 @@ export function buildAdd(ctx) {
     // A ready-made task given another name is the family's own task. One typed under a ready-made name is
     // that ready-made task.
     if (form.preset && PRESETS.find((preset) => preset.preset === form.preset)?.name !== text) form.preset = null;
-    if (!editing && !form.preset) form.preset = PRESETS.find((preset) => preset.name.toLowerCase() === text.toLowerCase())?.preset ?? null;
+    if (!form.preset) form.preset = PRESETS.find((preset) => preset.name.toLowerCase() === text.toLowerCase())?.preset ?? null;
     if (editing) {
+      // A task renamed to a ready-made task he has would be that task a second time.
+      const other = form.preset !== editing.preset ? presetTask(state, editing.kid, form.preset) : null;
+      if (other && other.id !== editing.id) {
+        ctx.note(hasAlready(PRESETS.find((preset) => preset.preset === form.preset)));
+        return;
+      }
       recording?.cancel();
       editTask(state, editing, { ...form, name: text }, today);
       ctx.save();

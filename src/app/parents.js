@@ -56,6 +56,7 @@ const UNDO_MS = 6000;
 let sheet = null; // "Add a routine", open: { el, back }
 let undoTimer = 0;
 let afterUndo = null; // tidies up once a delete can no longer be undone
+let unhook = null; // stops listening for other saves while Undo is offered
 
 // The Undo pill goes; what was deleted stays deleted, and its photo and voice go too.
 function hideUndo() {
@@ -64,6 +65,8 @@ function hideUndo() {
   pill.classList.remove('show');
   pill.onclick = null;
   pill.inert = true;
+  unhook?.();
+  unhook = null;
   const tidy = afterUndo;
   afterUndo = null;
   tidy?.();
@@ -429,6 +432,10 @@ export function buildParents(ctx) {
     const before = structuredClone(state);
     for (const task of tasks) removeTask(state, task.id, today);
     ctx.save();
+    // Undo puts the whole saved data back, so it is only offered until something else is saved: a star given,
+    // a routine added or a boy's timer answered after the delete stays.
+    ctx.onSave = hideUndo;
+    unhook = () => (ctx.onSave = null);
     repaintTasks();
     ctx.note(text);
     const pill = $('undo');
@@ -437,7 +444,7 @@ export function buildParents(ctx) {
     pill.append('Undo');
     pill.onclick = () => {
       afterUndo = null;
-      hideUndo();
+      hideUndo(); // also stops listening for saves, before the save below
       for (const key of Object.keys(state)) delete state[key];
       Object.assign(state, before);
       ctx.save();

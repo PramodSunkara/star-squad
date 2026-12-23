@@ -34,6 +34,7 @@ const ctx = {
   version: __APP_VERSION__,
   // Every save also keeps today's streak record in step with what is done.
   save: () => {
+    ctx.onSave?.(); // an Undo offered for an earlier change ends: it would take this change back too
     syncDay(ctx.state, ctx.today);
     const tell = !starting;
     // Answers whether it was saved.
