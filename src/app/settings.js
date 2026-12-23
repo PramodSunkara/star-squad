@@ -17,6 +17,7 @@ import {
   daysBetween,
   levelOf,
   isAway,
+  awayOf,
   setAway,
 } from './model.js';
 import { makeBackup } from './backup.js';
@@ -62,28 +63,39 @@ export function buildSettings(ctx, redraw, leave) {
     return row(label, h('div', { class: 'step', role: 'group', 'aria-label': label }, less, text, more));
   }
 
-  // "We are away": on a trip or a sick day, a day without a finished routine does not end its days in a row.
+  // "Away": on a trip or a sick day, a day without a finished routine does not end its days in a row.
+  // Each boy has his own switch: one may be at home while his brother is away.
   function awayRow() {
-    const text = () => (isAway(state) ? `Away since ${dayText(state.away.at(-1).from)}. Days in a row are kept.` : 'On a trip or a sick day: days in a row are kept.');
+    const ids = Object.keys(state.kids);
+    const text = () => {
+      const gone = ids.filter((id) => isAway(state, id));
+      if (!gone.length) return 'On a trip or a sick day: days in a row are kept.';
+      return `${gone.map((id) => `${state.kids[id].name} since ${dayText(awayOf(state, id).from)}`).join(' · ')}. Days in a row are kept.`;
+    };
     const fine = h('p', { class: 'fine2', text: text() });
-    const button = h(
-      'button',
-      {
-        type: 'button',
-        class: 'opt press',
-        'aria-pressed': String(isAway(state)),
-        'aria-label': 'We are away',
-        onclick: () => {
-          setAway(state, !isAway(state), ctx.today);
-          button.setAttribute('aria-pressed', String(isAway(state)));
-          button.textContent = isAway(state) ? 'On' : 'Off';
-          fine.textContent = text();
-          saved();
+    const buttons = ids.map((id) => {
+      const who = state.kids[id];
+      const button = h(
+        'button',
+        {
+          type: 'button',
+          class: 'opt press',
+          'aria-pressed': String(isAway(state, id)),
+          'aria-label': `${who.name} is away`,
+          art: EMBLEMS[who.theme],
+          onclick: () => {
+            setAway(state, id, !isAway(state, id), ctx.today);
+            button.setAttribute('aria-pressed', String(isAway(state, id)));
+            fine.textContent = text();
+            saved();
+            ctx.paintAway?.(); // the mark at the top of the parent pages
+          },
         },
-      },
-      isAway(state) ? 'On' : 'Off',
-    );
-    return h('div', { class: 'away' }, row('We are away', button), fine);
+        who.name,
+      );
+      return button;
+    });
+    return h('div', { class: 'away' }, row('Who is away', h('div', { class: 'opts', role: 'group', 'aria-label': 'Who is away' }, ...buttons)), fine);
   }
 
   /* ---------- stars and levels ---------- */
@@ -223,7 +235,11 @@ export function buildSettings(ctx, redraw, leave) {
   });
   function fillVoices() {
     const voices = speech.listVoices();
-    voicePick.replaceChildren(h('option', { value: '', text: 'The iPad’s own choice' }), ...voices.map((voice) => h('option', { value: voice.name, text: voice.name })));
+    // The first line names the voice that is used when the parent has not chosen one.
+    voicePick.replaceChildren(
+      h('option', { value: '', text: voices.length ? `Best on this iPad: ${voices[0].name}` : 'The iPad’s own voice' }),
+      ...voices.map((voice) => h('option', { value: voice.name, text: voice.name })),
+    );
     voicePick.value = voices.some((voice) => voice.name === settings.voice.name) ? settings.voice.name : '';
     return voices.length;
   }

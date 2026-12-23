@@ -14,7 +14,7 @@ import * as timer from './app/timer.js';
 import { buildSetup } from './app/setup.js';
 import { buildAdd } from './app/add.js';
 import { buildStars, leave as leaveStars } from './app/stars.js';
-import { buildGate, buildParents } from './app/parents.js';
+import { buildGate, buildParents, leave as leaveParents } from './app/parents.js';
 import { buildNewPin } from './app/settings.js';
 
 let screen = null;
@@ -91,6 +91,7 @@ const homeFor = () => (ctx.state.timers[ctx.state.active] ? 'timer' : 'home');
 async function go(next, prepare) {
   home.reset();
   leaveStars();
+  leaveParents();
   speech.hush();
   sound.setQuiet(ctx.state.settings.muted);
   media.stopVoice();

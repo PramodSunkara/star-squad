@@ -1113,43 +1113,97 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
     0 16px 30px -14px color-mix(in srgb, var(--ink) 45%, transparent);
 }
 
-/* The empty home of a boy who cannot add tasks himself: a small line for his parent. */
-.alldone p.sub {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--ink-soft);
+/* Parents, Tasks: what a parent adds for a boy, always in the same place under his name. */
+.box > .acts {
+  display: flex;
+  gap: 8px;
 }
 
-/* Parents, Tasks: whole routines to add, under a boy's name. */
-.box > .sets {
-  gap: 8px 10px;
-}
-
-.box > .sets .lead {
-  flex: 0 0 100%;
-  font-size: 16px;
-  font-weight: 800;
-  color: var(--ink-soft);
-}
-
-.box > .sets .set {
-  min-height: 48px;
+.act {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 0 10px 0 8px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.act.main {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.act svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+/* "Add a routine": the ready-made routines on a sheet. */
+.sheet.routines h2 {
+  font-size: 30px;
+  text-align: center;
+}
+
+.sheet.routines .set {
+  min-height: 72px;
   background: var(--soft);
   box-shadow: none;
+  font-size: 22px;
+}
+
+.sheet.routines .set:disabled {
+  opacity: 0.6;
+}
+
+.sheet.routines .set:disabled .n {
+  background: none;
+  color: var(--ink);
+}
+
+/* A boy is away: a mark beside "Parents" on every page. */
+.awaytag {
+  min-width: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
   font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.box > .sets .set svg {
-  width: 26px;
-  height: 26px;
+.awaytag[hidden] {
+  display: none;
 }
 
-.box > .sets .set .n {
-  min-width: 34px;
-  padding: 2px 6px;
-  font-size: 16px;
+/* A small card being dragged: on the top layer, over the big card, not cut off at the edge of its list. */
+.tile .card.lifted {
+  position: fixed;
+  z-index: 25;
+  margin: 0;
+}
+
+/* "Add a task" under "All done!": the star is smaller, so the card keeps its height and stays on one line
+   with the picture beside it. */
+.alldone .go {
+  min-height: 64px;
+  padding: 0 28px 0 22px;
+  font-size: 24px;
+}
+
+.alldone.withadd .card > span svg {
+  width: min(23vmin, 144px);
 }
 
 .restcard p {
@@ -1952,13 +2006,9 @@ button.score {
     overflow: hidden;
   }
 
+  /* Name, the row of things to add, then the list: the list is the one that gives way and scrolls. */
   .parents[data-page='tasks'] .box {
     min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  /* With "Add a routine" under the name, the list is the third row: it is the one that gives way and scrolls. */
-  .parents[data-page='tasks'] .box:has(> .sets) {
     grid-template-rows: auto auto minmax(0, 1fr);
   }
 

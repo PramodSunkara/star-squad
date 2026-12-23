@@ -186,7 +186,7 @@ export function renderTop() {
     ),
     // The little brother asks a parent for new tasks.
     ...(MAY_ADD[state.active] ? [h('button', { type: 'button', class: 'parent press', 'aria-label': 'Add a task', art: UI.plus, onclick: () => !busy && ctx.go('add') })] : []),
-    h('button', { type: 'button', class: 'parent press', 'aria-label': 'Parents', art: UI.lock, onclick: () => !busy && ctx.go('gate') }),
+    h('button', { type: 'button', class: 'parent press', 'aria-label': 'Parents', art: UI.lock, onclick: () => !busy && ctx.go('gate', () => (ctx.gateFor = null)) }),
   );
 }
 
@@ -423,11 +423,32 @@ export function buildHome() {
     );
   }
   // Everything done and no ready-made task left to offer: the picture stands alone above the Done line, on
-  // one line with "All done!". His own task is still one tap away, on the "+" at the top.
+  // one line with "All done!". His own task is one tap away, on "Add a task" under "All done!".
   if (all.length && !next && (!MAY_ADD[state.active] || !missingPresets().length)) later.append(buildRest());
   else later.append(...buildMore());
   const doneLine = buildDoneLine(finished, log);
   if (doneLine) later.append(doneLine);
+
+  // With nothing to add offered beside it, the card itself carries the way to more tasks. The big brother's
+  // opens Add a task; the little brother's asks for the parents' PIN first.
+  const mayAdd = MAY_ADD[state.active];
+  const addHere = !mayAdd || Boolean(all.length && !next && !missingPresets().length);
+  const addMore = () =>
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'go press',
+        art: mayAdd ? UI.plus : UI.lock,
+        'aria-label': mayAdd ? 'Add a task' : 'Add a task, with a parent',
+        onclick: () => {
+          if (busy) return;
+          if (mayAdd) openAdd(null);
+          else ctx.go('gate', () => (ctx.gateFor = state.active));
+        },
+      },
+      'Add a task',
+    );
 
   // Left side: the Next card keeps its place and size all day.
   let now;
@@ -438,8 +459,7 @@ export function buildHome() {
       h(
         'div',
         { class: 'swipe next alldone' },
-        // A boy who cannot add them himself: the line is for the parent who looks at his empty screen.
-        h('div', { class: 'card' }, h('p', { text: 'No tasks today' }), MAY_ADD[state.active] ? null : h('p', { class: 'sub', text: 'A parent adds tasks: tap the lock' })),
+        h('div', { class: 'card' }, h('p', { text: 'No tasks today' }), addHere ? addMore() : null),
       ),
     );
   } else {
@@ -456,7 +476,7 @@ export function buildHome() {
       ),
       next
         ? buildCard(next, true)
-        : h('div', { class: 'swipe next alldone' }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }))),
+        : h('div', { class: `swipe next alldone${addHere ? ' withadd' : ''}` }, h('div', { class: 'card' }, h('span', { art: UI.star }), h('p', { text: 'All done!' }), addHere ? addMore() : null)),
     );
   }
   // No tasks and nothing to offer beside them: the one card stands in the middle of the screen.
@@ -493,6 +513,31 @@ function makeSwipeable(wrap, card, task, isNext) {
   let decided = false;
   let dragging = false;
 
+  // A small card that is dragged leaves its list for the top layer. Inside the list it is cut off at the
+  // list's edge, and then it seems to slide behind the big card instead of over it.
+  let lifted = false;
+  const drop = () => {
+    if (!lifted) return;
+    lifted = false;
+    card.classList.remove('lifted');
+    for (const key of ['left', 'top', 'width', 'height']) card.style[key] = '';
+    wrap.style.height = '';
+  };
+  const lift = () => {
+    if (isNext || lifted) return;
+    gsap.killTweensOf(wrap);
+    gsap.set(wrap, { clearProps: 'transform,opacity' });
+    gsap.set(card, { x: 0, rotation: 0 });
+    const box = card.getBoundingClientRect();
+    wrap.style.height = `${wrap.offsetHeight}px`; // its place in the list stays open
+    Object.assign(card.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
+    card.classList.add('lifted');
+    lifted = true;
+    // Should something above it be moving just now, it would be placed wrongly: then it stays in its list.
+    const now = card.getBoundingClientRect();
+    if (Math.abs(now.left - box.left) > 1 || Math.abs(now.top - box.top) > 1) drop();
+  };
+
   card.addEventListener('pointerdown', (e) => {
     if (busy || e.target.closest('button')) return;
     // A touch that starts in a waiting place starts nothing, a swipe included: the card under the finger has
@@ -523,6 +568,7 @@ function makeSwipeable(wrap, card, task, isNext) {
           /* the finger has already lifted */
         }
         gsap.killTweensOf(card);
+        lift();
       }
     }
     if (!dragging) return;
@@ -569,10 +615,10 @@ function makeSwipeable(wrap, card, task, isNext) {
     } else if (e.type === 'pointerup' && left) {
       if (kid().readAloud) sayTask(task);
       const place = (wrap.closest('.later') ?? wrap).getBoundingClientRect();
-      pickCard(task);
+      pickCard(task, card.getBoundingClientRect()); // it flies on from where the finger let go
       startWait(e, place, true); // the finger may have lifted over the big card: its buttons work at once
     } else {
-      gsap.to(card, { x: 0, rotation: 0, duration: 0.55, ease: 'back.out(1.7)' });
+      gsap.to(card, { x: 0, rotation: 0, duration: 0.55, ease: 'back.out(1.7)', onComplete: drop });
       gsap.to(under, { opacity: 0, duration: 0.2 });
     }
   };
@@ -581,11 +627,13 @@ function makeSwipeable(wrap, card, task, isNext) {
 }
 
 // A small card becomes the big one. The card that was big goes back into the list.
-function pickCard(task) {
+// `from`: where the card is on the screen when it was dragged there; without it, its place in the list.
+function pickCard(task, from = null) {
   if (busy) return;
   const { state, today } = ctx;
   hideUndo();
   const before = cardRects();
+  if (from && before.has(task.id)) Object.assign(before.get(task.id), { left: from.left, top: from.top, width: from.width });
   pickTask(state, state.active, task.id, today);
   ctx.save();
   sound.play('switch');
@@ -597,7 +645,7 @@ function cardRects() {
   const map = new Map();
   for (const el of $('main').querySelectorAll('.swipe[data-id]')) {
     const r = el.getBoundingClientRect();
-    map.set(el.dataset.id, { left: r.left, top: r.top, next: el.classList.contains('next') });
+    map.set(el.dataset.id, { left: r.left, top: r.top, width: r.width, next: el.classList.contains('next') });
   }
   return map;
 }
@@ -608,6 +656,22 @@ function settle(before) {
   for (const el of $('main').querySelectorAll('.swipe[data-id]')) {
     const was = before.get(el.dataset.id);
     const isNext = el.classList.contains('next');
+    if (was && isNext && !was.next) {
+      // A small card that was picked: it flies from its place to the big card's place, growing, on top of
+      // everything, so the switch can be seen.
+      const r = el.getBoundingClientRect();
+      el.style.zIndex = '4';
+      gsap.from(el, {
+        x: was.left - r.left,
+        y: was.top - r.top,
+        scale: r.width ? was.width / r.width : 1,
+        transformOrigin: '0 0',
+        duration: 0.5,
+        ease: 'power4.out',
+        clearProps: 'transform,transformOrigin,zIndex',
+      });
+      continue;
+    }
     if (!was || was.next !== isNext) {
       gsap.from(el, { opacity: 0, scale: 0.95, duration: 0.35, ease: 'power4.out', clearProps: 'transform,opacity' });
       continue;

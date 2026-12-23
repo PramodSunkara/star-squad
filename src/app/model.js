@@ -86,7 +86,7 @@ export function freshState() {
     team: {}, // day -> { stars, seen }: the bonus for both finishing, and who has been shown it
     picked: { big: null, little: null }, // the task a child chose to do next: { taskId, day }
     cheers: { big: [], little: [] }, // child -> news not shown to him yet: { kind, id | stars | level, day, from }
-    away: [], // the times the family was away: { from, to } days, `to` null while they still are, oldest first
+    away: [], // the times away: { from, to, kid } days, `to` null while it lasts, `kid` null for both boys (older data); oldest first
     lastBackup: null, // the day a backup file was last made on this iPad
     nextId: 1,
   };
@@ -269,6 +269,15 @@ export function skipToday(state, task, day, rand = Math.random, now = Date.now()
   }
   giveTeam(state, day, []);
   return true;
+}
+
+// A parent takes every task of one routine that is still to do off that day's list, in one go. Answers how many.
+export function skipRoutine(state, kidId, routine, day, rand = Math.random, now = Date.now()) {
+  let count = 0;
+  for (const task of pendingFor(state, kidId, day).filter((item) => item.routine === routine)) {
+    if (skipToday(state, task, day, rand, now)) count += 1;
+  }
+  return count;
 }
 
 // The parent puts it back on that day's list.
@@ -524,26 +533,45 @@ function wasPlanned(state, kidId, routine, day) {
 
 /* ---------- "We are away" ---------- */
 
-// Is the family away now?
-export const isAway = (state) => state.away?.at(-1)?.to === null;
+// A time away is for one boy, or for both (`kid` null: how it was saved before each boy had his own switch).
+const awayFor = (time, kidId) => !time.kid || time.kid === kidId;
 
-// Was the family away that day? The first and the last day both count.
-export function wasAway(state, day) {
-  return (state.away ?? []).some((time) => day >= time.from && (time.to === null || day <= time.to));
+// The time away this boy is in now, or undefined.
+export const awayOf = (state, kidId) => (state.away ?? []).find((time) => time.to === null && awayFor(time, kidId));
+export const isAway = (state, kidId) => Boolean(awayOf(state, kidId));
+
+// Was this boy away that day? The first and the last day both count.
+export function wasAway(state, day, kidId) {
+  return (state.away ?? []).some((time) => awayFor(time, kidId) && day >= time.from && (time.to === null || day <= time.to));
 }
 
-// A parent turns "We are away" on or off. While it is on, a day without a finished routine does not break
-// its days in a row; a day it was finished still counts.
-export function setAway(state, on, day) {
+// A parent turns "away" on or off for one boy. While it is on, a day without a finished routine does not
+// break his days in a row; a day it was finished still counts.
+export function setAway(state, kidId, on, day) {
   const list = (state.away ??= []);
-  const open = isAway(state) ? list.at(-1) : null;
-  // Switched on again on the day it was switched off: the same time away goes on.
+  const open = awayOf(state, kidId);
   if (on && !open) {
-    if (list.at(-1)?.to === day) list.at(-1).to = null;
-    else list.push({ from: day, to: null });
+    // Switched on again on the day it was switched off: the same time away goes on.
+    const again = list.findLast((time) => time.kid === kidId && time.to === day);
+    if (again) again.to = null;
+    else list.push({ from: day, to: null, kid: kidId });
   }
-  if (!on && open) open.to = day < open.from ? open.from : day;
-  if (list.length > AWAY_MAX) list.splice(0, list.length - AWAY_MAX);
+  if (!on && open) {
+    const to = day < open.from ? open.from : day;
+    if (open.kid === kidId) open.to = to;
+    else {
+      // A time away for both, from older data: it goes on for his brother and ends for him.
+      const other = Object.keys(state.kids).find((id) => id !== kidId) ?? null;
+      list.splice(list.indexOf(open), 0, { from: open.from, to, kid: kidId });
+      open.kid = other;
+    }
+  }
+  // The oldest finished times go first; one that still lasts is never dropped.
+  while (list.length > AWAY_MAX) {
+    const old = list.findIndex((time) => time.to !== null);
+    if (old < 0) break;
+    list.splice(old, 1);
+  }
 }
 
 const weekOf = (day) => dayPlus(day, -((weekdayOf(day) + 6) % 7)); // the Monday of that week
@@ -562,7 +590,7 @@ export function streakOf(state, kidId, routine, today) {
       count += 1;
       continue;
     }
-    if (day === today || wasAway(state, day) || !wasPlanned(state, kidId, routine, day)) continue;
+    if (day === today || wasAway(state, day, kidId) || !wasPlanned(state, kidId, routine, day)) continue;
     const week = weekOf(day);
     if (forgiven.has(week)) break;
     forgiven.add(week);
@@ -716,7 +744,7 @@ export function weekReport(state, kidId, today) {
   return state.tasks
     .filter((task) => task.kid === kidId && task.repeat !== 'once')
     .map((task) => {
-      const due = days.filter((day) => wasDue(task, day) && !wasAway(state, day));
+      const due = days.filter((day) => wasDue(task, day) && !wasAway(state, day, kidId));
       const missed = due.filter((day) => {
         const entry = state.done[day]?.[task.id];
         return !entry || entry.redo;

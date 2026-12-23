@@ -1,9 +1,10 @@
 // The parent area behind the PIN, in four pages:
-// Tasks (each boy's tasks, with Add and Edit), Today (what was marked done, with Send back; what is still
-// to do, with Not today; a bonus star),
+// Tasks (each boy's tasks, with Edit; a new task, a whole routine or a bonus star), Today (what was marked
+// done, with Send back; what is still to do, with Not today for a task or a whole routine; a bonus star),
 // Week (what was skipped most) and Settings (in settings.js).
 import { UI, EMBLEMS, ROUTINE_ICONS } from '../ui/art.js';
-import { h } from '../ui/dom.js';
+import { $, h, guardSheet, shield } from '../ui/dom.js';
+import { PRESETS } from './presets.js';
 import {
   ROUTINES,
   STARS_MAX,
@@ -17,6 +18,7 @@ import {
   pendingFor,
   offFor,
   skipToday,
+  skipRoutine,
   putBack,
   giveBonus,
   isAway,
@@ -39,12 +41,22 @@ const PAGES = [
   ['settings', 'Settings'],
 ];
 const HINTS = {
-  tasks: 'Tap a star to change how many stars a task earns. Tap the pencil to edit, move, add a photo or delete.',
+  tasks: 'Routine adds a whole ready-made routine. Tap a task’s star to change what it earns, its pencil to edit, move or delete.',
   today: 'Send back: he does it again and keeps its stars. Not today: off his list for one day, days in a row kept.',
   week: 'The seven days before today. Only tasks that repeat are counted.',
   settings: 'Changes are saved as you make them.',
 };
 const STICKER_COUNT = Object.values(STICKER_IDS).flat().length;
+
+let sheet = null; // "Add a routine", open: { el, back }
+
+// Called when the screen changes or the page is drawn afresh: an open sheet goes with it.
+export function leave() {
+  if (!sheet) return;
+  sheet.el.remove();
+  sheet.back.remove();
+  sheet = null;
+}
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const timeText = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -55,7 +67,11 @@ export function buildGate(ctx) {
       if (await checkPin(pin, ctx.state.pin)) {
         ctx.parentPage = 'tasks';
         ctx.parentPlace = null;
-        ctx.go('parents');
+        // "Add a task" on the little brother's own screen leads here: with the PIN, straight on to the form for him.
+        const kidId = ctx.gateFor;
+        ctx.gateFor = null;
+        if (kidId && ctx.state.kids[kidId]) ctx.go('add', () => (ctx.addFor = kidId));
+        else ctx.go('parents');
       }
       else pad.ask({ text: 'Wrong PIN', shake: true });
     },
@@ -66,7 +82,7 @@ export function buildGate(ctx) {
     h(
       'div',
       { class: 'panel' },
-      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }),
+      h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home', () => (ctx.gateFor = null)) }),
       pad.el,
     ),
   );
@@ -104,7 +120,7 @@ export function buildParents(ctx) {
               'span',
               { class: 'words' },
               h('span', { class: 'name', text: task.name }),
-              h('span', { class: 'sub', text: isOff ? 'Not today' : `${ROUTINES.find((r) => r.id === task.routine).label}${task.must ? '' : ' · Optional'}` }),
+              h('span', { class: 'sub', text: isOff ? `${ROUTINES.find((r) => r.id === task.routine).label} · Not today` : task.must ? 'To do' : 'Optional' }),
             ),
             h(
               'button',
@@ -188,7 +204,40 @@ export function buildParents(ctx) {
               ? h('p', { class: 'none', text: 'Nothing marked done yet' })
               : null,
           left.length || off.length ? h('h3', { text: 'Still to do' }) : null,
-          left.length || off.length ? h('ul', { class: 'rows' }, ...left.map((task) => todo(task, false)), ...off.map((task) => todo(task, true))) : null,
+          left.length || off.length
+            ? h(
+                'ul',
+                { class: 'rows' },
+                // Under a heading for each routine. A routine with more than one task left can go off
+                // today's list whole, in one tap, for a day that runs differently.
+                ...ROUTINES.flatMap((routine) => {
+                  const mine = left.filter((task) => task.routine === routine.id);
+                  if (!mine.length) return [];
+                  const whole =
+                    mine.length > 1
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            class: 'sendback press',
+                            art: UI.off,
+                            'aria-label': `Not today: all of ${who.name}’s ${routine.label} tasks`,
+                            onclick: (e) => {
+                              if (!skipRoutine(state, id, routine.id, today)) return;
+                              startWait(e); // the rows below move up under the finger
+                              ctx.save();
+                              ctx.note(`${routine.label} is off ${who.name}’s list for today`);
+                              repaint();
+                            },
+                          },
+                          'All not today',
+                        )
+                      : null;
+                  return [h('li', { class: 'grp', art: ROUTINE_ICONS[routine.id] }, h('span', { class: 'words', text: routine.label }), whole), ...mine.map((task) => todo(task, false))];
+                }),
+                ...off.map((task) => todo(task, true)),
+              )
+            : null,
         );
       }),
     );
@@ -239,51 +288,35 @@ export function buildParents(ctx) {
       ...Object.entries(state.kids).map(([id, who]) => {
         // In the order of the day, as on the boy's own screen, under a heading for each routine.
         const tasks = allTasksOf(state, id);
-        // A whole ready-made routine in one tap, as on the big brother's own screen.
-        const sets = missingSets(id);
-        const addSet = (presets, e) => {
-          for (const preset of presets) addTask(state, id, preset, today);
-          startWait(e); // the next chip slides under the finger: a second tap there does nothing
-          ctx.save();
-          paint();
-          ctx.note(`Added ${presets.length} for ${who.name}`);
-        };
         return h(
           'section',
           { class: 'box' },
+          kidHead(id, who),
+          // What a parent adds, always in the same place: one task, a whole ready-made routine, a bonus star.
           h(
-            'h2',
-            {},
-            h('span', { class: 'emblem', art: EMBLEMS[who.theme] }),
-            h('span', { class: 'label', text: who.name }),
-            h('span', { class: 'stars', art: UI.star }, String(who.stars)),
+            'div',
+            { class: 'acts', role: 'group', 'aria-label': `Add for ${who.name}` },
+            h('button', { type: 'button', class: 'act main press', art: UI.plus, 'aria-label': `Add a task for ${who.name}`, onclick: () => leaveFor(() => (ctx.addFor = id)) }, 'Task'),
+            h('button', { type: 'button', class: 'act press', art: UI.plus, 'aria-label': `Add a routine for ${who.name}`, onclick: () => showRoutines(id) }, 'Routine'),
+            // A star for kindness or help, on top of his tasks. He is told on his own screen.
             h(
               'button',
-              { type: 'button', class: 'check press', art: UI.plus, 'aria-label': `Add a task for ${who.name}`, onclick: () => leaveFor(() => (ctx.addFor = id)) },
-              'Add',
+              {
+                type: 'button',
+                class: 'act press',
+                art: UI.star,
+                'aria-label': `Give ${who.name} a bonus star`,
+                onclick: (e) => {
+                  giveBonus(state, id, today);
+                  startWait(e);
+                  ctx.save();
+                  ctx.note(`Bonus star for ${who.name}`);
+                  repaintTasks();
+                },
+              },
+              '+1 star',
             ),
           ),
-          sets.length
-            ? h(
-                'div',
-                { class: 'sets', role: 'group', 'aria-label': `Add a routine for ${who.name}` },
-                h('span', { class: 'lead', text: 'Add a routine' }),
-                ...sets.map(({ routine, presets }) =>
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      class: 'set press',
-                      'aria-label': `Add the ${routine.label} routine for ${who.name}: ${presets.length} ${presets.length === 1 ? 'task' : 'tasks'}`,
-                      art: ROUTINE_ICONS[routine.id],
-                      onclick: (e) => addSet(presets, e),
-                    },
-                    h('span', { text: routine.label }),
-                    h('span', { class: 'n', text: `+${presets.length}` }),
-                  ),
-                ),
-              )
-            : null,
           tasks.length
             ? h(
                 'ul',
@@ -342,16 +375,93 @@ export function buildParents(ctx) {
       }),
     );
   }
+  // The Tasks page again, each list where it was scrolled to.
+  function repaintTasks() {
+    const at = places();
+    paint();
+    cols.scrollTop = at[0];
+    cols.querySelectorAll('.rows').forEach((list, i) => (list.scrollTop = at[i + 1] ?? 0));
+  }
+
+  // "Add a routine": the ready-made routines, each added whole in one tap. One a boy already has in full
+  // says so, so the button is always there and always answers.
+  function showRoutines(id) {
+    if (sheet) return;
+    const who = state.kids[id];
+    const close = () => {
+      if (!sheet) return;
+      const { el, back } = sheet;
+      sheet = null;
+      el.classList.remove('open');
+      back.classList.remove('open');
+      setTimeout(() => el.remove(), 450);
+      shield(back);
+    };
+    const missing = new Map(missingSets(id).map(({ routine, presets }) => [routine.id, presets]));
+    const back = h('div', { class: 'sheet-back' });
+    const el = h(
+      'div',
+      { class: 'sheet routines', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Add a routine for ${who.name}` },
+      h('h2', { text: `Add a routine for ${who.name}` }),
+      h(
+        'div',
+        { class: 'row' },
+        ...ROUTINES.filter((routine) => PRESETS.some((preset) => preset.routine === routine.id)).map((routine) => {
+          const presets = missing.get(routine.id) ?? [];
+          return h(
+            'button',
+            {
+              type: 'button',
+              class: 'set press',
+              disabled: !presets.length,
+              'aria-label': presets.length ? `Add the ${routine.label} routine for ${who.name}: ${plural(presets.length, 'task')}` : `${routine.label}: ${who.name} has all of it`,
+              art: ROUTINE_ICONS[routine.id],
+              onclick: () => {
+                if (!sheet || !presets.length) return;
+                for (const preset of presets) addTask(state, id, preset, today);
+                ctx.save();
+                close();
+                repaintTasks();
+                ctx.note(`Added ${presets.length} for ${who.name}`);
+              },
+            },
+            h('span', { text: routine.label }),
+            h('span', { class: 'n', text: presets.length ? `+${presets.length}` : 'Added' }),
+          );
+        }),
+      ),
+      h('button', { type: 'button', class: 'more press', onclick: close }, 'Close'),
+    );
+    $('app').append(back, el);
+    // A second quick tap on "Routine" lands on the sheet or its dim layer: it must not add or close anything.
+    const settled = guardSheet(el, back);
+    back.addEventListener('click', () => settled() && close());
+    el.getBoundingClientRect(); // so it slides up from below instead of just appearing
+    back.classList.add('open');
+    el.classList.add('open');
+    sheet = { el, back };
+  }
+
+  // A mark beside "Parents" on every page while a boy is away, so the switch in Settings is not forgotten.
+  const awayTag = h('span', { class: 'awaytag' });
+  ctx.paintAway = () => {
+    const gone = Object.keys(state.kids).filter((id) => isAway(state, id));
+    awayTag.textContent = gone.length > 1 ? 'Both away' : gone.length ? `${state.kids[gone[0]].name} away` : '';
+    awayTag.hidden = !gone.length;
+  };
+  ctx.paintAway();
+
   const hint = h('p');
   const tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Parent pages' });
   const main = h('main', { id: 'main', class: 'add parents' });
   function show(page) {
+    leave();
     ctx.parentPage = page;
     main.dataset.page = page;
     tabs.replaceChildren(
       ...PAGES.map(([id, label]) => h('button', { type: 'button', class: 'tab press', 'aria-pressed': String(id === page), text: label, onclick: () => id !== ctx.parentPage && show(id) })),
     );
-    hint.textContent = `${page === 'today' && isAway(state) ? '“We are away” is on. ' : ''}${HINTS[page]}`;
+    hint.textContent = HINTS[page];
     if (page === 'today') paintToday();
     else if (page === 'week') paintWeek();
     else if (page === 'settings') {
@@ -390,7 +500,7 @@ export function buildParents(ctx) {
   }
 
   main.append(
-    h('header', { class: 'bar' }, h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }), h('h1', { text: 'Parents' }), tabs),
+    h('header', { class: 'bar' }, h('button', { type: 'button', class: 'back press', 'aria-label': 'Back', art: UI.back, onclick: () => ctx.go('home') }), h('h1', { text: 'Parents' }), awayTag, tabs),
     cols,
     h('footer', { class: 'foot' }, hint),
   );
