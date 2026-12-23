@@ -255,10 +255,11 @@ export function moveTask(state, task, by) {
 
 // "Not today": a parent takes an unfinished task off today's list. That day then counts neither for nor
 // against its routine's days in a row. Taking away a boy's last unfinished task can finish the day for both.
-export function skipToday(state, task, day, rand = Math.random) {
+export function skipToday(state, task, day, rand = Math.random, now = Date.now()) {
   if (!isForDay(task, day) || isDone(state, task, day)) return false;
   task.off = [...(task.off ?? []), day].sort().slice(-STREAK_DAYS);
-  if (state.timers[task.kid]?.taskId === task.id) state.timers[task.kid] = null;
+  // Its timer stops like any other: one that had already run out leaves its mark, should the task be put back.
+  if (state.timers[task.kid]?.taskId === task.id) stopTimer(state, task.kid, now);
   if (state.picked[task.kid]?.taskId === task.id) state.picked[task.kid] = null;
   syncDay(state, day);
   // The rest of its routine is done already: its fun break waits for him, as if his last tick had finished it.
