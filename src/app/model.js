@@ -217,7 +217,8 @@ export const isOver = (task) => task.repeat === 'once' && task.doneDay != null;
 
 // Does this boy have this ready-made task on his list? Each can be there once; a finished one-day task does
 // not count. A second "Brush teeth" is made as the family's own task, under another name.
-export const hasPreset = (state, kidId, preset) => preset != null && state.tasks.some((task) => task.kid === kidId && task.preset === preset && !isOver(task));
+export const presetTask = (state, kidId, preset) => (preset == null ? null : (state.tasks.find((task) => task.kid === kidId && task.preset === preset && !isOver(task)) ?? null));
+export const hasPreset = (state, kidId, preset) => presetTask(state, kidId, preset) != null;
 
 // Ready-made tasks a boy has more than once, from the time they could be added again and again: every one
 // after the first of its kind.

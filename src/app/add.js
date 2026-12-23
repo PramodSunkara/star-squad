@@ -18,6 +18,7 @@ import {
   cleanText,
   isForDay,
   hasPreset,
+  presetTask,
   repeatText,
   timerText,
   dayPlus,
@@ -70,6 +71,9 @@ export function buildAdd(ctx) {
 
   /* ---------- ready-made ---------- */
 
+  // Why a ticked tile cannot be picked, with the days the task is on his list: it may not be on today's.
+  const hasAlready = (preset) => `${who.name} has ${preset.name} already (${repeatText(presetTask(state, kidId, preset.preset))})`;
+
   // A tile fills in the details on the right. Nothing is added until Add is tapped. A ready-made task that is
   // on the boy's list cannot be picked again: each can be there once.
   const tiles = h('div', { class: 'picks' });
@@ -88,7 +92,7 @@ export function buildAdd(ctx) {
             'aria-disabled': onList ? 'true' : null,
             onclick: () => {
               if (onList) {
-                ctx.note(`${who.name} has ${preset.name} already`);
+                ctx.note(hasAlready(preset));
                 return;
               }
               const keep = { must: form.must, stars: form.stars };
@@ -468,7 +472,7 @@ export function buildAdd(ctx) {
     // Each ready-made task can be on a boy's list once. "For both" leaves out a brother who has it already.
     const hasIt = (id) => hasPreset(state, id, form.preset);
     if (hasIt(kidId)) {
-      ctx.note(`${who.name} has ${PRESETS.find((preset) => preset.preset === form.preset).name} already`);
+      ctx.note(hasAlready(PRESETS.find((preset) => preset.preset === form.preset)));
       return;
     }
     const others = forBoth ? Object.keys(state.kids).filter((id) => id !== kidId) : [];
