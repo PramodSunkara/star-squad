@@ -93,7 +93,8 @@ export function buildGate(ctx) {
         // "Add a task" on the little brother's own screen leads here: with the PIN, straight on to the form for him.
         const kidId = ctx.gateFor;
         ctx.gateFor = null;
-        if (kidId && ctx.state.kids[kidId]) ctx.go('add', () => (ctx.addFor = kidId));
+        // Back from that form goes to his own screen again, not into the open parent area.
+        if (kidId && ctx.state.kids[kidId]) ctx.go('add', () => ((ctx.addFor = kidId), (ctx.addHome = true)));
         else ctx.go('parents');
       }
       else pad.ask({ text: 'Wrong PIN', shake: true });

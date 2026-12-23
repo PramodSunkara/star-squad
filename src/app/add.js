@@ -62,7 +62,10 @@ export function buildAdd(ctx) {
   ctx.edit = null;
   ctx.addFor = null;
   const who = state.kids[kidId];
-  const leave = () => ctx.go(parent ? 'parents' : 'home');
+  // Opened from the little brother's own screen, with the PIN: it goes back there.
+  const toHome = Boolean(ctx.addHome);
+  ctx.addHome = null;
+  const leave = () => ctx.go(parent && !toHome ? 'parents' : 'home');
   // A ready-made task tapped on the home screen arrives already picked.
   const first = editing ? null : PRESETS.find((preset) => preset.preset === ctx.pick && !hasPreset(state, kidId, preset.preset));
   ctx.pick = null;

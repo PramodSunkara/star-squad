@@ -430,9 +430,11 @@ export function buildHome() {
   if (doneLine) later.append(doneLine);
 
   // With nothing left to do, the card itself always carries the way to more tasks, whatever is offered
-  // beside it. The big brother's opens Add a task; the little brother's asks for the parents' PIN first.
+  // beside it. The big brother's opens Add a task; the little brother's asks for the parents' PIN first, and
+  // then opens the form for him, or, from an empty list, the parents' Tasks page, where a whole routine can
+  // be added too.
   const mayAdd = MAY_ADD[state.active];
-  const addMore = () =>
+  const addMore = (empty = false) =>
     h(
       'button',
       {
@@ -443,7 +445,7 @@ export function buildHome() {
         onclick: () => {
           if (busy) return;
           if (mayAdd) openAdd(null);
-          else ctx.go('gate', () => (ctx.gateFor = state.active));
+          else ctx.go('gate', () => (ctx.gateFor = empty ? null : state.active));
         },
       },
       'Add a task',
@@ -458,7 +460,7 @@ export function buildHome() {
       h(
         'div',
         { class: 'swipe next alldone' },
-        h('div', { class: 'card' }, h('p', { text: 'No tasks today' }), addMore()),
+        h('div', { class: 'card' }, h('p', { text: 'No tasks today' }), addMore(true)),
       ),
     );
   } else {
