@@ -285,3 +285,11 @@ One line per decision, newest last.
   - Team bonus: not given on a boy's day off, also when he had finished everything before it began (My stars says "not today").
   - From the approver's ideas, built: "Also for BROTHER" above the quick buttons; a small arrow on the "Done today" line. Left for the owner: a second "Days off" button on the Tasks page.
   - Seen by the approver and the critic: from 0.7.2, "Check for update" installed 0.8.0 by itself in 1 to 2 seconds, data kept (Chrome and the simulator; UNVERIFIED on the iPad).
+- 2026-12-23: Round 17, the testers on the first 0.8.0 build. Fixed in the code:
+  - Big brother tester: a day off that stopped a timer which had already run out wiped its mark, so the on-time bonus could be won after the alarm. `addOff` now stops the timer through `stopTimer` (a timer still in time leaves no mark, as before).
+  - Big brother tester: the "Day off!" card and its picture were not on one line (42 to 80 px apart), and "All done!" was 6 px off because the "Done today" line had become 12 px lower as a button. The line is 72 px again; on a day off the picture is centred on the card (measured level at 1180x820 and 1024x768, with a Done line).
+  - Parent tester: "Today", then "This week", then "Until I end it" for one boy made three rows, and one "End" ended all three. Days off of one boy that overlap or follow on now become one entry (one row, one "End"); dated days still to come stay their own row beside a running "until I end it". The sheet shows what runs today as one row also for older data.
+  - Parent tester's note: days off planned for later showed only inside the sheet. The button on the Today page now reads "Days off from DAY".
+  - The arrow on the "Done today" line had taken the Restore picture by a name clash; it is its own small arrow now.
+  - Parent tester's other finding (restore dropped a running day off) was the critic's, already fixed.
+  - Left as it is: the refusal note for a date outside the allowed days still says "Pick a first and a last day" (the iPad's calendar does not offer those days).

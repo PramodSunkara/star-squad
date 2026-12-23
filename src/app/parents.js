@@ -144,6 +144,7 @@ export function buildParents(ctx) {
         const left = pendingFor(state, id, today);
         const off = offFor(state, id, today);
         const until = offUntil(state, id, today); // undefined: not a day off
+        const coming = until === undefined ? offTimes(state, id, today)[0] : null; // planned for later
         const { level } = levelOf(who.stars, state.settings);
         // A row of what is still to do, or of what a parent took off today's list.
         const todo = (task, isOff) =>
@@ -214,10 +215,10 @@ export function buildParents(ctx) {
                 class: 'act press',
                 art: UI.off,
                 'aria-pressed': String(until !== undefined),
-                'aria-label': until !== undefined ? `${who.name}: day off ${untilText(until)}. Change` : `Days off for ${who.name}`,
+                'aria-label': until !== undefined ? `${who.name}: day off ${untilText(until)}. Change` : coming ? `${who.name}: days off from ${dayText(coming.from)}. Change` : `Days off for ${who.name}`,
                 onclick: () => showDaysOff(id),
               },
-              until !== undefined ? `Day off ${untilText(until)}` : 'Days off',
+              until !== undefined ? `Day off ${untilText(until)}` : coming ? `Days off from ${dayText(coming.from)}` : 'Days off',
             ),
           ),
           h('h3', { text: until !== undefined ? (done.length ? `Day off · ${done.length} done before` : 'Day off') : all ? `${done.length} of ${all} done today` : 'No tasks today' }),
@@ -672,7 +673,11 @@ export function buildParents(ctx) {
       after(from > today ? `${whose}: days off from ${dayText(from)}` : `${whose}: day off ${untilText(to)}`);
     };
     const sunday = dayPlus(today, (7 - weekdayOf(today)) % 7);
-    const times = offTimes(state, id, today);
+    // What runs today is one row with one "End", however many entries (older data) it is made of.
+    const running = offUntil(state, id, today);
+    const all = offTimes(state, id, today);
+    const first = all.find((time) => time.from <= today);
+    const times = all.filter((time) => time.from > today || time === first);
     const fromInput = h('input', { type: 'date', min: today, max: lastPlanDay(today), 'aria-label': 'First day off' });
     const toInput = h('input', { type: 'date', min: today, max: lastPlanDay(today), 'aria-label': 'Last day off' });
     fromInput.value = today;
@@ -703,7 +708,7 @@ export function buildParents(ctx) {
             { class: 'rows' },
             ...times.map((time) => {
               const now = time.from <= today;
-              const text = now ? `Day off ${untilText(time.to)}` : time.to === time.from ? dayText(time.from) : `${dayText(time.from)} to ${dayText(time.to)}`;
+              const text = now ? `Day off ${untilText(running)}` : time.to === time.from ? dayText(time.from) : `${dayText(time.from)} to ${dayText(time.to)}`;
               return h(
                 'li',
                 {},

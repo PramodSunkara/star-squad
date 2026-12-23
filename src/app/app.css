@@ -1099,6 +1099,16 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
   .restcard {
     transform: translateY(clamp(0px, 50cqh - 172px, 80px));
   }
+
+  /* A day off: the "Day off!" card has no routine line above it and stands in the middle, so this one only
+     comes down by half of the Done line and its gap, and not at all without a Done line. */
+  .rest.off .restcard {
+    transform: none;
+  }
+
+  .rest.off.withdone .restcard {
+    transform: translateY(clamp(0px, 50cqh - 172px, 44px));
+  }
 }
 
 .restcard {
@@ -1379,6 +1389,7 @@ body[data-screen='parents']:has(.pill.note.show) .foot p {
 
 button.doneline {
   width: 100%;
+  min-height: 72px; /* as high as the line was before it became a button: the cards beside it stay level */
   color: var(--ink);
   text-align: left;
 }

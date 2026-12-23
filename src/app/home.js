@@ -293,13 +293,13 @@ export function missingSets(kidId = ctx.state.active) {
 
 // Everything is done and there is nothing left to offer: his own emblem, bobbing, fills the free half.
 // A tap on it says the words, for a boy who cannot read them yet.
-function buildRest(dayOff = false) {
+function buildRest(dayOff = false, withDone = false) {
   const who = kid();
   const words = dayOff ? 'Enjoy your day off!' : 'See you tomorrow!';
   const say = () => who.readAloud && !sound.isQuiet() && speech.say(dayOff ? words : `All done! ${words}`, ctx.state.settings.voice);
   return h(
     'div',
-    { class: 'rest' },
+    { class: dayOff ? (withDone ? 'rest off withdone' : 'rest off') : 'rest' },
     h('div', { class: 'restcard', onclick: say }, h('div', { class: 'prize sticker bob', art: EMBLEMS[who.theme] }), h('p', { text: words })),
   );
 }
@@ -411,7 +411,7 @@ function buildDoneLine(finished, log) {
       finished.length > few.length ? h('span', { class: 'extra', text: `+${finished.length - few.length}` }) : null,
     ),
     h('span', { class: 'got', art: UI.star }, String(stars)),
-    h('span', { class: 'opens', art: UI.open }), // it opens
+    h('span', { class: 'opens', art: UI.chevron }), // it opens
   );
 }
 
@@ -479,10 +479,10 @@ export function buildHome() {
   // A day off (set by a parent): nothing to do and nothing to add, only the picture.
   const until = offUntil(state, state.active, today); // undefined: not a day off
   const dayOff = until !== undefined;
-  if (dayOff) later.append(buildRest(true));
+  const doneLine = buildDoneLine(finished, log);
+  if (dayOff) later.append(buildRest(true, Boolean(doneLine)));
   else if (all.length && !next && (!MAY_ADD[state.active] || !missingPresets().length)) later.append(buildRest());
   else later.append(...buildMore());
-  const doneLine = buildDoneLine(finished, log);
   if (doneLine) later.append(doneLine);
 
   // With nothing left to do, the card itself always carries the way to more tasks, whatever is offered

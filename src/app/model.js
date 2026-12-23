@@ -594,16 +594,29 @@ export function offUntil(state, kidId, day) {
 }
 
 // A parent gives days off, from `from` to `to` (null: until ended), to the boys named. `today` is today: a
-// timer of his that is running stops, without a mark. Answers false when the days make no sense.
-export function addOff(state, kidIds, from, to, today) {
+// timer of his that is running stops (one that had run out leaves its mark). Days off of his that these
+// overlap or follow on from become one with them, so one stretch is one entry with one "End". Days "until
+// ended" only reach as far as today for this: dated days still to come stay their own.
+// Answers false when the days make no sense.
+export function addOff(state, kidIds, from, to, today, now = Date.now()) {
   if (!isDay(from) || (to !== null && (!isDay(to) || to < from)) || (to !== null && to < today)) return false;
   const list = (state.away ??= []);
   for (const kidId of kidIds) {
     if (!state.kids[kidId]) continue;
-    // One that lasts until it is ended is kept once; the same days twice are kept once.
-    const same = list.some((time) => time.kid === kidId && (to === null ? time.to === null : time.from === from && time.to === to));
-    if (!same) list.push({ from, to, kid: kidId });
-    if (from <= today && state.timers[kidId]) state.timers[kidId] = null;
+    const reach = (time) => (time.to !== null ? time.to : time.from > today ? time.from : today);
+    const whole = { from, to, kid: kidId };
+    for (let merged = true; merged; ) {
+      merged = false;
+      for (const time of [...list]) {
+        if (time.kid !== kidId || time.from > dayPlus(reach(whole), 1) || whole.from > dayPlus(reach(time), 1)) continue;
+        if (time.from < whole.from) whole.from = time.from;
+        whole.to = whole.to === null || time.to === null ? null : time.to > whole.to ? time.to : whole.to;
+        list.splice(list.indexOf(time), 1);
+        merged = true;
+      }
+    }
+    list.push(whole);
+    if (from <= today && state.timers[kidId]) stopTimer(state, kidId, now); // a timer that had run out leaves its mark
     if (state.picked?.[kidId]?.day === today && from <= today) delete state.picked[kidId];
   }
   list.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
