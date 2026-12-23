@@ -519,7 +519,7 @@ export function buildHome() {
           'div',
           { class: 'card' },
           h('p', { text: 'Day off!' }),
-          until === null ? null : h('p', { class: 'back', text: until === today ? 'Tasks are back tomorrow' : `Tasks are back on ${dayText(dayPlus(until, 1))}` }),
+          h('p', { class: 'offnote', text: until === null ? 'No tasks today' : until === today ? 'Tasks are back tomorrow' : `Tasks are back on ${dayText(dayPlus(until, 1))}` }),
         ),
       ),
     );

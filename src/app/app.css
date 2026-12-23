@@ -1406,7 +1406,7 @@ button.doneline {
 }
 
 /* A day off, on the boy's own screen: when the tasks are back, under "Day off!". */
-.alldone .card p.back {
+.alldone .card p.offnote {
   margin-top: 8px;
   font-size: 22px;
   color: var(--ink-soft);
