@@ -1,5 +1,5 @@
 // Brings saved data from an older version of the app up to this one. No screen, no storage.
-import { SCHEMA, levelOf, syncDay } from './model.js';
+import { SCHEMA, levelOf, syncDay, dayPlus } from './model.js';
 
 // One step per schema change: MIGRATIONS[1] turns version 1 data into version 2, and so on.
 const MIGRATIONS = {
@@ -47,6 +47,13 @@ const MIGRATIONS = {
     }
     state.away = [];
     state.lastBackup = null;
+  },
+  // Version 6 turned "away" into days off, on which a boy has no tasks. A time away used to end on the day it
+  // was switched off, when he was back; days off end on the last day without tasks, the day before.
+  5: (state) => {
+    state.away = (state.away ?? [])
+      .map((time) => (time.to === null ? time : { ...time, to: dayPlus(time.to, -1) }))
+      .filter((time) => time.to === null || time.to >= time.from);
   },
 };
 

@@ -156,15 +156,15 @@ function cleanState(raw) {
     }
     return out;
   });
-  // The times away, oldest first, each for one boy or (older data) for both. For each of these, only the
-  // last may still be open.
+  // The days off, oldest first, each for one boy or (older data) for both. For each of these, only the
+  // last open one ("until I end it") is kept; dated days may follow it.
   const times = (Array.isArray(raw.away) ? raw.away : [])
     .filter((time) => isObject(time) && isDay(time.from) && (time.to === null || (isDay(time.to) && time.to >= time.from)))
     .map((time) => ({ from: time.from, to: time.to, kid: kidIds.includes(time.kid) ? time.kid : null }))
     .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0))
     .slice(-AWAY_MAX);
-  const lastOf = new Map(times.map((time, i) => [time.kid, i]));
-  state.away = times.filter((time, i) => time.to !== null || lastOf.get(time.kid) === i);
+  const lastOpen = new Map(times.map((time, i) => [time.kid, i]).filter(([, i]) => times[i].to === null));
+  state.away = times.filter((time, i) => time.to !== null || lastOpen.get(time.kid) === i);
   state.team = cleanDays(raw.team, (team) =>
     isObject(team) ? { stars: whole(team.stars, 0, 5, 0), seen: Array.isArray(team.seen) ? kidIds.filter((id) => team.seen.includes(id)) : [] } : null,
   );

@@ -279,3 +279,9 @@ One line per decision, newest last.
   - Team bonus with a boy off: left as the rule already was for a boy with no tasks: no team goal that day ("not today"), shown as "Day off" on My stars, instead of a goal that cannot be reached. I had suggested to him that the boy at home could still earn it; not built, the simpler existing rule is kept until he says otherwise.
   - "Done today" ("I cannot click it ... it should be something"): the line is now a button that opens the list of what he finished today, newest first, with the stars for each. Only to look at.
   - "Anytime" ("is it showing how many stars?"): its picture was a sparkle that looked like a star. Now "Any time", with a clock face half day, half night (original drawing).
+- 2026-12-23: Round 17 on 0.8.0. Approver: APPROVED, no findings. Critic: 3 minor findings, all fixed in the code (not yet rebuilt; the testers are still on the first 0.8.0 build):
+  - An away time switched off under 0.7.x ended on the day it was switched off; as a day off that day would now hide his tasks. Saved data moves to schema 6: every ended away time ends one day earlier (a time begun and ended on one day goes). Same for an older backup that is restored.
+  - Restore dropped a running "Until I end it" when dated days off followed it for the same boy. Now only the last open one per boy is kept, wherever it stands.
+  - Team bonus: not given on a boy's day off, also when he had finished everything before it began (My stars says "not today").
+  - From the approver's ideas, built: "Also for BROTHER" above the quick buttons; a small arrow on the "Done today" line. Left for the owner: a second "Days off" button on the Tasks page.
+  - Seen by the approver and the critic: from 0.7.2, "Check for update" installed 0.8.0 by itself in 1 to 2 seconds, data kept (Chrome and the simulator; UNVERIFIED on the iPad).

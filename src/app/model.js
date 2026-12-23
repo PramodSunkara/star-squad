@@ -2,7 +2,7 @@ import { PRESETS } from './presets.js';
 // The rules of the app as plain functions: no screen, no storage.
 // Names typed on the iPad live only in the saved data on that iPad, never in this code.
 
-export const SCHEMA = 5;
+export const SCHEMA = 6;
 
 export const ROUTINES = [
   { id: 'morning', label: 'Morning' },
@@ -700,7 +700,8 @@ function giveTreat(state, kidId, routine, day, rand) {
 // `seen` lists the boys who are told straight away; the others are told when they next open their screen.
 function giveTeam(state, day, seen) {
   const bonus = state.settings.teamBonus;
-  if (!(bonus > 0) || state.team[day] || !Object.keys(state.kids).every((id) => dayDone(state, id, day))) return 0;
+  // Not on a boy's day off, even if he had finished everything before it began: My stars says "not today".
+  if (!(bonus > 0) || state.team[day] || !Object.keys(state.kids).every((id) => !wasAway(state, day, id) && dayDone(state, id, day))) return 0;
   state.team[day] = { stars: bonus, seen: [...seen] };
   for (const who of Object.values(state.kids)) who.stars += bonus;
   return bonus;
